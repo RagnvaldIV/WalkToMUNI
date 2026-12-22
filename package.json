@@ -1,0 +1,52 @@
+{
+  "name": "walktomuni",
+  "author": "RagnvaldIV",
+  "version": "0.1.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "WalkToMUNI",
+    "uuid": "24e4af89-2ed9-4ea7-9726-64b82885677e",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": ["flint", "emery", "gabbro"],
+    "capabilities": ["location", "configurable"],
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To find Muni stops within walking distance",
+        "required": true
+      },
+      {
+        "name": "Internet",
+        "parameters": { "domains": ["api.511.org", "ragnvaldiv.github.io"] },
+        "reason": "To get live departure times from 511 and stop data updates",
+        "required": true
+      }
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "messageKeys": [
+      "TYPE",
+      "MODE",
+      "RANGE",
+      "HEADROOM",
+      "NFAV",
+      "THEME",
+      "SUNRISE",
+      "SUNSET",
+      "CARDS",
+      "ROUTES",
+      "KEY",
+      "VALUE",
+      "TEXT"
+    ],
+    "resources": {
+      "media": [
+        { "type": "bitmap", "name": "IMAGE_MENU_ICON", "file": "images/menu_icon.png", "menuIcon": true }
+      ]
+    }
+  }
+}

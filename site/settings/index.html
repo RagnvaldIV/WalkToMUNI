@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>WalkToMUNI settings</title>
+<link rel="icon" href="../icon.svg">
+<style>
+/* The phone side of docs/prototype.html (Favorites and Settings tabs), as a standalone page opened from
+   the Pebble app. Same look: grouped rows, route pills, segmented controls. */
+:root{color-scheme:light dark;--app:light-dark(#f2f2f4,#000);--cell:light-dark(#fff,#1c1c1e);--ink:light-dark(#151515,#ecece8);
+ --mute:light-dark(#5d5d5a,#a3a39d);--line:light-dark(#e3e2dc,#2e2e30);--blue:light-dark(#0a62d0,#4b9dff);--red:light-dark(#d0312d,#ff6961);--warn:light-dark(#fff4d6,#3a2f12)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--app);color:var(--ink);font:16px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:2;background:var(--app);padding:calc(10px + env(safe-area-inset-top)) 16px 6px;display:flex;align-items:center;gap:8px}
+header h1{margin:0;font-size:26px;font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{padding:0 12px calc(150px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
+.sec{font-weight:600;font-size:13px;color:var(--mute);margin:16px 6px 6px}
+.grp{background:var(--cell);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line);min-height:50px;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:inherit;font:inherit;text-align:left}
+.row:first-child{border-top:0}
+button.row,.rowmain{cursor:pointer}button.row:active,.rowmain:active{background:var(--line)}
+.rowmain{flex:1;display:flex;align-items:center;gap:10px;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;min-height:44px}
+.tx{flex:1;display:grid;gap:1px}.tx b{font-size:15px}.tx span{font-size:13px;color:var(--mute)}
+.ch{color:var(--mute);font-size:20px}
+.rb{flex:none;min-width:38px;height:26px;padding:0 7px;border-radius:13px;font:700 14px/26px system-ui,sans-serif;text-align:center}
+.pbtn{display:block;width:100%;border:0;border-radius:12px;background:var(--blue);color:#fff;font:700 16px system-ui,sans-serif;min-height:48px;cursor:pointer;margin-top:12px}
+.pbtn.ghost{background:var(--cell);color:var(--blue)}.pbtn.danger{background:var(--cell);color:var(--red)}
+.x{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:var(--line);color:var(--ink);font:700 15px system-ui;cursor:pointer}
+.back{border:0;background:none;color:var(--blue);font:600 16px system-ui;min-height:44px;padding:0 4px;cursor:pointer}
+.srch,.fin{width:100%;font:16px system-ui;border:0;border-radius:10px;padding:10px 12px;background:var(--cell);color:inherit}
+.fin{background:var(--app);border:1px solid var(--line);margin-top:6px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--line);border-radius:9px;padding:2px;gap:2px}
+.seg button{border:0;border-radius:7px;background:none;color:inherit;font:600 14px system-ui;min-height:36px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--cell);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.days button{border:0;border-radius:50%;aspect-ratio:1;background:var(--line);color:inherit;font:700 14px system-ui;cursor:pointer;min-height:34px}
+.days button[aria-pressed=true]{background:var(--blue);color:#fff}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.times label{font-size:13px;color:var(--mute);display:grid;gap:3px}
+.times input{font:16px system-ui;border:1px solid var(--line);border-radius:8px;padding:7px 8px;background:var(--app);color:var(--ink);width:100%}
+.pchips{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{flex:none;border:1px solid var(--line);background:var(--cell);color:inherit;border-radius:16px;font:600 14px system-ui;min-height:34px;padding:0 12px;cursor:pointer}
+.pad{padding:12px}
+input[type=range]{width:100%;accent-color:var(--blue);margin:10px 0 0}
+.pnote{font-size:13px;color:var(--mute);margin:6px 6px 0}.perr{font-size:14px;color:var(--red);margin:8px 6px 0;min-height:1em}
+.tag{font-weight:600;font-size:11px;color:#fff;background:#1f8a3b;border-radius:8px;padding:1px 6px;margin-left:5px;vertical-align:1px;white-space:nowrap}
+.tag.off{background:var(--line);color:var(--mute)}
+.empty{padding:16px;text-align:center;color:var(--mute);font-size:14px}
+.stale{background:var(--warn)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;gap:10px;justify-content:center;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--cell);border-top:1px solid var(--line)}
+.bar>div{display:flex;gap:10px;width:100%;max-width:560px}
+.bar .pbtn{margin:0}.bar .pbtn.ghost{flex:0 0 34%;background:var(--app)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--line);border-radius:10px;padding:2px;gap:2px;margin:4px 0 0}
+.tabs button{border:0;border-radius:8px;background:none;color:var(--ink);font:600 15px system-ui;min-height:38px;cursor:pointer}
+.tabs button[aria-current=true]{background:var(--cell);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(20,20,20,.92);color:#fff;font:600 14px system-ui;padding:8px 16px;border-radius:18px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;z-index:4}
+.toast.on{opacity:1}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:-2px}
+</style>
+</head>
+<body>
+<header id="hd"></header>
+<main id="app"></main>
+<div class="bar"><div><button class="pbtn ghost" data-act="cancel">Cancel</button><button class="pbtn" data-act="done">Save</button></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="../lib.js"></script>
+<script>
+(function () {
+'use strict';
+var config = require('./config'), stops = require('./stops');
+var $ = function (s) { return document.querySelector(s); };
+var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WK = [1, 2, 3, 4, 5];
+var PACE = { slow: 65, normal: 80, fast: 95 };
+var PRESET = { am: { days: WK, from: 420, to: 600 }, pm: { days: WK, from: 960, to: 1140 }, we: { days: [6, 0], from: 0, to: 1440 } };
+
+// ---- state from the phone (URL hash); opened outside the Pebble app it starts empty ----
+var query = {};
+location.search.replace(/^\?/, '').split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) query[decodeURIComponent(p.slice(0, i))] = decodeURIComponent(p.slice(i + 1)); });
+var returnTo = query.return_to || 'pebblejs://close#';          // the emulator's emu-app-config passes return_to
+var given = config.readHash(location.hash);
+var preview = !given;
+var st = given || { favs: [], set: {}, keySet: false, idx: null, near: [] };
+var favs = config.cleanFavs(st.favs).map(function (f, i) { return { id: 'f' + i, k: f.k, sch: f.sch }; });
+var set = config.cleanSettings(st.set);
+var near = {}; (st.near || []).forEach(function (k) { near[k] = true; });
+var key = { typed: '', clear: false };
+var wantUpdate = false;
+var nextId = favs.length;
+
+// ---- route list from the hosted stop index (decision 14); the same file the phone can update from ----
+var IDX = null, ROUTES = {}, ORDER = [], idxErr = '';
+function loadIndex() {
+  var xhr = new XMLHttpRequest();
+  xhr.onload = function () {
+    try { var j = JSON.parse(xhr.responseText); if (!config.indexUsable(j)) throw new Error('bad index'); useIndex(j); }
+    catch (e) { idxErr = 'Couldn’t read the route list.'; }
+    render();
+  };
+  xhr.onerror = function () { idxErr = 'Couldn’t load the route list (no network?).'; render(); };
+  xhr.open('GET', '../stops.json');
+  xhr.send();
+}
+function useIndex(j) {
+  IDX = j; ROUTES = {};
+  j.k.forEach(function (k) {
+    var p = k.split('|'), r = stops.route(j, k);
+    var R = ROUTES[p[0]] || (ROUTES[p[0]] = { r: p[0], name: r.name, c: '#' + r.colour, tc: '#' + r.text, dirs: {} });
+    R.dirs[p[1]] = r.headsign;
+  });
+  ORDER = Object.keys(ROUTES).sort(function (a, b) {
+    var na = /^\d/.test(a), nb = /^\d/.test(b);
+    if (na !== nb) return na ? 1 : -1;                       // rail and lettered lines first, like Muni's map
+    if (na) return parseInt(a, 10) - parseInt(b, 10) || (a < b ? -1 : 1);
+    return a < b ? -1 : 1;
+  });
+}
+function describe(k) {
+  var p = k.split('|'), R = ROUTES[p[0]];
+  return { r: p[0], dir: p[1], name: R ? R.name : '', h: R && R.dirs[p[1]] ? R.dirs[p[1]] : (p[1] === 'IB' ? 'Inbound' : 'Outbound'),
+    c: R ? R.c : '#555555', tc: R ? R.tc : '#FFFFFF' };
+}
+
+// ---- labels (as in the prototype) ----
+var hm = function (m) { if (m >= 1440) return 'midnight'; var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + (h < 12 ? ' AM' : ' PM'); };
+var span = function (a, b) { if (a === 0 && b >= 1440) return 'all day'; var A = hm(a), B = hm(b); return A.slice(-2) === B.slice(-2) && b < 1440 ? A.slice(0, -3) + '–' + B : A + '–' + B; };
+var daysLabel = function (ds) { var s = ds.slice().sort().join(''); if (s === '12345') return 'Mon–Fri'; if (s === '06') return 'Sat–Sun'; if (s === '0123456') return 'Every day'; return [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return ds.indexOf(d) >= 0; }).map(function (d) { return DAYS[d]; }).join(' '); };
+var schLabel = function (s) { return s ? daysLabel(s.days) + ' · ' + span(s.from, s.to) : 'Always'; };
+var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+var toHM = function (m) { return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60); };
+var fromHM = function (s) { var p = String(s).split(':'); return (+p[0]) * 60 + (+p[1] || 0); };
+var dirName = function (d) { return d === 'IB' ? 'Inbound' : 'Outbound'; };
+var rb = function (d) { return '<span class="rb" style="background:' + esc(d.c) + ';color:' + esc(d.tc) + '">' + esc(d.r) + '</span>'; };
+function isActive(f, date) { if (!f.sch) return true; var m = date.getHours() * 60 + date.getMinutes(); return f.sch.days.indexOf(date.getDay()) >= 0 && m >= f.sch.from && m < f.sch.to; }
+function niceDate(iso) { var b = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return b ? new Date(+b[1], +b[2] - 1, +b[3]).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'unknown'; }
+
+// ---- views ----
+var ui = { tab: 'favs', sub: null, q: '', route: null, ed: null, err: '' };
+
+function favRow(f) {
+  var d = describe(f.k), on = isActive(f, new Date());
+  return '<div class="row"><button class="rowmain" data-act="edit" data-id="' + f.id + '">' + rb(d) + '<div class="tx"><b>to ' + esc(d.h) +
+    (f.sch ? '<span class="tag' + (on ? '' : ' off') + '">' + (on ? 'on now' : 'off') + '</span>' : '') + '</b><span>' +
+    esc((d.name ? d.name + ' · ' : '') + dirName(d.dir)) + '</span>' + (f.sch ? '<span>' + esc(schLabel(f.sch)) + '</span>' : '') +
+    '</div></button><button class="x" data-act="rmfav" data-id="' + f.id + '" aria-label="Remove ' + esc(d.r + ' to ' + d.h) + '">✕</button></div>';
+}
+
+function favsTab() {
+  if (ui.sub === 'route') {
+    if (!IDX) return '<div class="grp"><div class="empty">' + esc(idxErr || 'Loading routes…') + '</div></div>';
+    var q = ui.q.trim().toLowerCase();
+    var list = ORDER.filter(function (r) { return !q || (r + ' ' + ROUTES[r].name).toLowerCase().indexOf(q) >= 0; });
+    return '<input class="srch" id="srch" type="search" placeholder="Search routes" value="' + esc(ui.q) + '" aria-label="Search routes" autocomplete="off"><div class="grp" style="margin-top:6px">' +
+      (list.map(function (r) {
+        var R = ROUTES[r], nr = near[r + '|IB'] || near[r + '|OB'];
+        return '<button class="row" data-act="pickroute" data-r="' + esc(r) + '">' + rb({ r: r, c: R.c, tc: R.tc }) + '<div class="tx"><b>' + esc(R.name) +
+          (nr ? '<span class="tag">nearby</span>' : '') + '</b></div><span class="ch">›</span></button>';
+      }).join('') || '<div class="empty">No route matches</div>') + '</div>';
+  }
+  if (ui.sub === 'dir') {
+    var r = ui.route, R = ROUTES[r];
+    return '<div class="sec">Which direction?</div><div class="grp">' + ['IB', 'OB'].filter(function (d) { return R.dirs[d]; }).map(function (d) {
+      var k = r + '|' + d, n = favs.filter(function (f) { return f.k === k; }).length;
+      return '<button class="row" data-act="pickdir" data-k="' + esc(k) + '">' + rb({ r: r, c: R.c, tc: R.tc }) + '<div class="tx"><b>to ' + esc(R.dirs[d]) + '</b><span>' +
+        dirName(d) + (near[k] ? ' · stops nearby' : '') + (n ? ' · saved ' + n + '×' : '') + '</span></div><span class="ch">›</span></button>';
+    }).join('') + '</div>';
+  }
+  if (ui.sub === 'when') {
+    var e = ui.ed, dd = describe(e.k);
+    var h = '<div class="grp"><div class="row">' + rb(dd) + '<div class="tx"><b>to ' + esc(dd.h) + '</b><span>' + esc((dd.name ? dd.name + ' · ' : '') + dirName(dd.dir)) + '</span></div></div></div>' +
+      '<div class="sec">When should it show on the watch?</div><div class="seg"><button data-act="wmode" data-v="always" aria-pressed="' + !e.sched + '">Always</button><button data-act="wmode" data-v="sched" aria-pressed="' + e.sched + '">On a schedule</button></div>';
+    if (e.sched) h += '<div class="sec">Days</div><div class="grp pad"><div class="days">' + [1, 2, 3, 4, 5, 6, 0].map(function (i) {
+      return '<button data-act="day" data-d="' + i + '" aria-pressed="' + (e.days.indexOf(i) >= 0) + '" aria-label="' + DAYS[i] + '">' + DAYS[i][0] + '</button>';
+    }).join('') + '</div></div>' +
+      '<div class="sec">Time window</div><div class="grp pad"><div class="times"><label>From<input type="time" id="wfrom" value="' + toHM(e.from) + '"></label><label>Until<input type="time" id="wto" value="' + toHM(Math.min(e.to, 1439)) + '"></label></div></div>' +
+      '<div class="sec">Quick picks</div><div class="pchips"><button class="pchip" data-act="preset" data-p="am">Weekday mornings</button><button class="pchip" data-act="preset" data-p="pm">Weekday evenings</button><button class="pchip" data-act="preset" data-p="we">Weekends</button></div>';
+    return h + '<p class="perr">' + esc(ui.err) + '</p><button class="pbtn" data-act="save">' + (e.id ? 'Keep changes' : 'Add favorite') + '</button>' +
+      (e.id ? '<button class="pbtn danger" data-act="del">Remove favorite</button>' : '');
+  }
+  var al = favs.filter(function (f) { return !f.sch; }), sc = favs.filter(function (f) { return f.sch; });
+  return (preview ? '<p class="pnote">Opened outside the Pebble app: changes here go nowhere.</p>' : '') +
+    '<div class="sec">Always</div><div class="grp">' + (al.map(favRow).join('') || '<div class="empty">None yet.</div>') + '</div>' +
+    '<div class="sec">Scheduled</div><div class="grp">' + (sc.map(favRow).join('') || '<div class="empty">None yet. Good for commutes: one direction in the morning, the other in the evening.</div>') + '</div>' +
+    '<p class="pnote">Tap a favorite to change when it shows. The watch shows a favorite only when one of its stops is within walking range.</p>' +
+    '<button class="pbtn" data-act="add">Add favorite</button>';
+}
+
+function setTab() {
+  var seg = function (act, cur, opts) { return '<div class="seg">' + opts.map(function (o) { return '<button data-act="' + act + '" data-v="' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + '</button>'; }).join('') + '</div>'; };
+  var m = Math.round(set.range * PACE[set.pace] / 1.3 / 10) * 10;
+  var idx = st.idx, fresh = idx ? stops.freshness(idx, new Date()) : null;
+  var hostedNewer = idx && IDX && IDX.built > idx.built;
+  var keyState = key.clear ? 'Will be removed when you save.' : key.typed ? 'New key will be saved.' : st.keySet ? 'A key is saved on your phone. Paste a new one to replace it.' : 'No key yet. Get a free one at 511.org/open-data/token.';
+  return '<div class="sec">Watch theme</div><div class="grp pad">' + seg('theme', set.theme, [['a', 'Auto'], ['l', 'Light'], ['d', 'Dark']]) + '</div>' +
+    '<p class="pnote">Auto is dark from sunset to sunrise at your location.</p>' +
+    '<div class="sec">Walk range</div><div class="grp pad"><div style="display:flex;justify-content:space-between"><b id="rngv">' + set.range + ' min</b><span id="rngm" style="color:var(--mute)">about ' + m + ' m away</span></div>' +
+    '<input type="range" id="range" min="2" max="20" step="1" value="' + set.range + '" aria-label="Walk range in minutes"></div>' +
+    '<div class="sec">Headroom</div><div class="grp pad">' + seg('headroom', set.headroom, [[0, 'None'], [2, '2 min'], [5, '5 min'], [10, '10 min']]) + '</div>' +
+    '<p class="pnote">Extra time to get out the door, added to every walk. Also set from the watch menu.</p>' +
+    '<div class="sec">Walking pace</div><div class="grp pad">' + seg('pace', set.pace, [['slow', 'Relaxed'], ['normal', 'Normal'], ['fast', 'Brisk']]) + '</div>' +
+    '<div class="sec">Watch page order</div><div class="grp pad">' + seg('sort', set.sort, [['leave', 'Leave soonest'], ['walk', 'Shortest walk']]) + '</div>' +
+    '<div class="sec">Stop data</div><div class="grp"><div class="row' + (fresh && (fresh.stale || hostedNewer) && !wantUpdate ? ' stale' : '') + '"><div class="tx"><b>Stop data from ' + esc(idx ? niceDate(idx.built) : 'unknown') + '</b><span>' +
+    (wantUpdate ? 'Will update when you save.' : fresh && fresh.ended ? 'Its timetable has ended: please update.' : fresh && fresh.stale ? 'Over a month old: please update.' :
+      hostedNewer ? 'Newer data from ' + esc(niceDate(IDX.built)) + ' is available.' : IDX ? 'Up to date.' : esc(idxErr || 'Checking for newer data…')) + '</span></div></div></div>' +
+    (IDX && !wantUpdate && (hostedNewer || (fresh && fresh.stale)) ? '<button class="pbtn" data-act="update">Update stop data</button>' : '') +
+    '<div class="sec">511 SF Bay API key</div><div class="grp pad"><label for="key" style="font-size:13px;color:var(--mute)">Live times come from 511.org with your own free key.</label>' +
+    '<input class="fin" id="key" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (st.keySet ? 'Key saved' : 'Paste key') + '" value="' + esc(key.typed) + '"></div>' +
+    '<p class="pnote" id="keyst">' + esc(keyState) + '</p>' +
+    (st.keySet && !key.clear ? '<button class="pbtn danger" data-act="clearkey">Remove saved key</button>' : '');
+}
+
+function render() {
+  var keepScroll = window.scrollY, focus = document.activeElement && document.activeElement.id;
+  var title = ui.tab === 'set' ? 'Settings' : ui.sub === 'route' ? 'Add favorite' : ui.sub === 'dir' ? ROUTES[ui.route].name : ui.sub === 'when' ? (ui.ed.id ? 'Edit favorite' : 'When') : 'Favorites';
+  $('#hd').innerHTML = (ui.sub ? '<button class="back" data-act="up">‹ Back</button>' : '') + '<h1>' + esc(title) + '</h1>';
+  $('#app').innerHTML = (ui.sub ? '' : '<div class="tabs" role="tablist"><button data-act="tab" data-t="favs" aria-current="' + (ui.tab === 'favs') + '">Favorites</button><button data-act="tab" data-t="set" aria-current="' + (ui.tab === 'set') + '">Settings</button></div>') +
+    (ui.tab === 'favs' ? favsTab() : setTab());
+  $('.bar').style.display = ui.sub ? 'none' : '';
+  window.scrollTo(0, keepScroll);
+  if (focus === 'srch') { var s = $('#srch'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+}
+
+var tT;
+function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { el.classList.remove('on'); }, 1700); }
+
+function finish() {
+  var result = { favs: favs.map(function (f) { return { k: f.k, sch: f.sch }; }), set: set };
+  if (key.clear && !key.typed) result.key = '';
+  else if (key.typed.replace(/\s+/g, '')) result.key = key.typed.replace(/\s+/g, '');
+  if (wantUpdate) result.update = true;
+  if (preview) { toast('Preview: nothing to save to'); return; }
+  document.location = config.closeUrl(returnTo, result);
+}
+
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-act]'); if (!b) return;
+  var a = b.dataset.act, E = ui.ed;
+  if (a === 'tab') { ui.tab = b.dataset.t; ui.sub = null; ui.q = ''; window.scrollTo(0, 0); }
+  else if (a === 'add') { ui.sub = 'route'; ui.q = ''; window.scrollTo(0, 0); }
+  else if (a === 'up') { ui.sub = ui.sub === 'when' ? (E && E.id ? null : 'dir') : ui.sub === 'dir' ? 'route' : null; ui.err = ''; }
+  else if (a === 'pickroute') { ui.route = b.dataset.r; ui.sub = 'dir'; window.scrollTo(0, 0); }
+  else if (a === 'pickdir') { ui.ed = { id: null, k: b.dataset.k, sched: false, days: WK.slice(), from: 420, to: 600 }; ui.err = ''; ui.sub = 'when'; }
+  else if (a === 'edit') {
+    var f = favs.filter(function (x) { return x.id === b.dataset.id; })[0];
+    ui.route = f.k.split('|')[0];
+    ui.ed = { id: f.id, k: f.k, sched: !!f.sch, days: f.sch ? f.sch.days.slice() : WK.slice(), from: f.sch ? f.sch.from : 420, to: f.sch ? f.sch.to : 600 };
+    ui.err = ''; ui.sub = 'when'; window.scrollTo(0, 0);
+  }
+  else if (a === 'wmode') { E.sched = b.dataset.v === 'sched'; ui.err = ''; }
+  else if (a === 'day') { var d = +b.dataset.d; E.days = E.days.indexOf(d) >= 0 ? E.days.filter(function (x) { return x !== d; }) : E.days.concat([d]); }
+  else if (a === 'preset') { var p = PRESET[b.dataset.p]; E.days = p.days.slice(); E.from = p.from; E.to = p.to; ui.err = ''; }
+  else if (a === 'save') {
+    var sch = E.sched ? { days: E.days.slice().sort(), from: E.from, to: E.to } : null;
+    var err = config.schedError(sch);
+    if (!err && !sch && favs.some(function (x) { return x.k === E.k && !x.sch && x.id !== E.id; })) err = 'This one is already an always favorite.';
+    if (err) { ui.err = err; return render(); }
+    if (E.id) favs.filter(function (x) { return x.id === E.id; })[0].sch = sch;
+    else favs.push({ id: 'f' + (nextId++), k: E.k, sch: sch });
+    toast(E.id ? 'Changed' : 'Added ' + E.k.split('|')[0] + (sch ? ' · ' + schLabel(sch) : ''));
+    ui.sub = null; ui.ed = null;
+  }
+  else if (a === 'del') { favs = favs.filter(function (x) { return x.id !== E.id; }); ui.sub = null; ui.ed = null; toast('Removed'); }
+  else if (a === 'rmfav') { favs = favs.filter(function (x) { return x.id !== b.dataset.id; }); toast('Removed'); }
+  else if (a === 'theme' || a === 'pace' || a === 'sort') set[a] = b.dataset.v;
+  else if (a === 'headroom') set.headroom = +b.dataset.v;
+  else if (a === 'update') { wantUpdate = true; toast('Will update when you save'); }
+  else if (a === 'clearkey') { key.clear = true; key.typed = ''; }
+  else if (a === 'cancel') { document.location = returnTo; return; }
+  else if (a === 'done') return finish();
+  render();
+});
+document.addEventListener('input', function (ev) {
+  var id = ev.target.id, v = ev.target.value;
+  if (id === 'srch') { ui.q = v; render(); }
+  else if (id === 'wfrom' && v) ui.ed.from = fromHM(v);
+  else if (id === 'wto' && v) { var t = fromHM(v); ui.ed.to = t === 1439 ? 1440 : t; }
+  else if (id === 'range') { set.range = +v; $('#rngv').textContent = v + ' min'; $('#rngm').textContent = 'about ' + Math.round(set.range * PACE[set.pace] / 1.3 / 10) * 10 + ' m away'; }
+  else if (id === 'key') { key.typed = v; if (v) key.clear = false; $('#keyst').textContent = v ? 'New key will be saved.' : st.keySet ? 'A key is saved on your phone. Paste a new one to replace it.' : 'No key yet.'; }
+});
+
+render();
+loadIndex();
+})();
+</script>
+</body>
+</html>

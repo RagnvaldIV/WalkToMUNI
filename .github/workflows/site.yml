@@ -1,0 +1,40 @@
+# Publishes the settings page and a freshly built stop index to GitHub Pages (decision 14).
+# Runs on the 1st of every month, on pushes that touch the page, and by hand (Actions → Run workflow).
+# Needs: Settings → Pages → Source: "GitHub Actions". No secrets: the GTFS feed needs no key.
+name: settings page and stop index
+on:
+  schedule:
+    - cron: '17 12 1 * *'
+  push:
+    branches: [main]
+    paths: ['site/**', 'src/pkjs/lib/config.js', 'src/pkjs/lib/stops.js', 'tools/build-s*.js', '.github/workflows/site.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the stop index from SFMTA's current GTFS
+        run: node tools/build-stops.js
+      - name: Check it
+        run: node --test test/*.test.js
+      - name: Build the page
+        run: node tools/build-site.js _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

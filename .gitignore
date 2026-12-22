@@ -1,0 +1,8 @@
+build/
+node_modules/
+src/pkjs/secrets.js
+secrets*.js
+.lock-waf*
+*.pbw
+!site/WalkToMUNI.pbw
+_site/

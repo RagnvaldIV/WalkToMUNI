@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WalkToMUNI for Pebble</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&family=Barlow:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working product prototype, plain and exact, a hardware bench with live devices on it.
+   IDEA: a test bench: phone on the left, the watch (any of three models) in the middle, GPS, clock and wire log on the right.
+   PICTURE: a working companion app and a Pebble 2 Duo, Time 2 or Round 2 with its real screen size, colours and buttons.
+   COLOUR and TYPE: white / near-black ground, Muni-style route colours from Pebble's 64-colour palette (black and white on the Duo); Barlow for page and phone, Roboto Condensed on the watch.
+   LAYOUT: three columns on wide screens, phone+watch over the tools in the middle, one column on phones (watch, phone, tools). */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111413);--ink:light-dark(#151515,#ecece8);--mute:light-dark(#5d5d5a,#a3a39d);--line:light-dark(#e3e2dc,#2a2e2c);--panel:light-dark(#f6f5f1,#181c1a);--acc:#bf1e2e;--app:light-dark(#f2f2f4,#000);--cell:light-dark(#fff,#1c1c1e);--blue:light-dark(#0a62d0,#4b9dff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(4vw,14px)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h2{font-size:26px;line-height:1.1;margin:0 0 14px;font-weight:800}
+h3{font-size:17px;margin:0 0 6px}
+.lede{max-width:72ch;color:var(--mute);margin:0}
+.wrap{max-width:1300px;margin:0 auto}
+.stage{display:grid;grid-template-columns:320px minmax(0,1fr) 330px;grid-template-areas:"phone watch side";gap:24px;align-items:start;margin-top:24px}
+@media(max-width:1180px){.stage{grid-template-columns:320px minmax(0,1fr);grid-template-areas:"phone watch" "side side"}}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr);grid-template-areas:"watch" "phone" "side"}}
+.lab{font:600 13px Barlow;color:var(--mute);margin:0 0 8px;text-align:center}
+/* ---------- phone ---------- */
+.phonecol{grid-area:phone;display:grid;justify-items:center}
+.phone{width:300px;height:660px;border-radius:46px;background:#0c0c0c;padding:10px;box-shadow:0 20px 40px -20px rgba(0,0,0,.5),inset 0 0 0 2px #333}
+.pscr{height:100%;border-radius:37px;overflow:hidden;background:var(--app);display:flex;flex-direction:column;font:15px/1.35 Barlow,system-ui,sans-serif;position:relative}
+.sb{height:40px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 26px 0 30px;font-weight:600;font-size:14px;position:relative}
+.sb::after{content:"";position:absolute;left:50%;top:9px;transform:translateX(-50%);width:88px;height:24px;border-radius:12px;background:#000}
+.ph{padding:2px 16px 8px;flex:none;display:flex;align-items:center;gap:8px}
+.ph h4{margin:0;font-size:26px;font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb{flex:1;overflow:auto;padding:0 12px 14px}
+.tabs{flex:none;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);background:var(--cell);padding-bottom:12px}
+.tabs button{border:0;background:none;color:var(--mute);font:600 12px Barlow;padding:8px 0 2px;min-height:48px;cursor:pointer;display:grid;justify-items:center;gap:2px}
+.tabs button[aria-current=true]{color:var(--blue)}
+.tabs svg{width:22px;height:22px}
+.sec{font:600 12px Barlow;color:var(--mute);margin:14px 6px 6px}
+.grp{background:var(--cell);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line);min-height:48px;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:inherit;font:inherit;text-align:left}
+.row:first-child{border-top:0}
+button.row,.rowmain{cursor:pointer}button.row:active,.rowmain:active{background:var(--line)}
+.rowmain{flex:1;display:flex;align-items:center;gap:10px;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;min-height:40px}
+.row .tx{flex:1;display:grid;gap:1px}.row .tx b{font-size:15px}.row .tx span{font-size:13px;color:var(--mute)}
+.row .ch{color:var(--mute);font-size:20px}
+.rb{flex:none;min-width:34px;height:24px;padding:0 6px;border-radius:12px;font:700 14px/24px 'Roboto Condensed',sans-serif;text-align:center}
+.lv{flex:none;text-align:right;font-weight:800;font-size:20px;line-height:1}.lv small{display:block;font-size:11px;font-weight:600;color:var(--mute)}
+.pmap{width:100%;aspect-ratio:8370/5345;display:block;background:light-dark(#e9e7e0,#22262a)}
+.pbtn{display:block;width:100%;border:0;border-radius:12px;background:var(--blue);color:#fff;font:700 15px Barlow;min-height:46px;cursor:pointer;margin-top:12px}
+.pbtn.ghost{background:var(--cell);color:var(--blue)}.pbtn.danger{background:var(--cell);color:#d0312d}
+.x{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:var(--line);color:var(--ink);font:700 15px Barlow;cursor:pointer}
+.back{border:0;background:none;color:var(--blue);font:600 15px Barlow;min-height:40px;padding:0 4px;cursor:pointer}
+.srch{width:100%;font:16px Barlow;border:0;border-radius:10px;padding:9px 12px;background:var(--cell);color:inherit;margin-bottom:4px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--line);border-radius:9px;padding:2px;gap:2px}
+.seg button{border:0;border-radius:7px;background:none;color:inherit;font:600 13px Barlow;min-height:34px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--cell);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.days button{border:0;border-radius:50%;aspect-ratio:1;background:var(--line);color:inherit;font:700 13px Barlow;cursor:pointer;min-height:32px}
+.days button[aria-pressed=true]{background:var(--blue);color:#fff}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.times label{font-size:12px;color:var(--mute);display:grid;gap:3px}
+.times input{font:16px Barlow;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--app);color:var(--ink);width:100%}
+.pchips{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{flex:none;border:1px solid var(--line);background:var(--cell);color:inherit;border-radius:15px;font:600 13px Barlow;min-height:32px;padding:0 11px;cursor:pointer}
+.pad{padding:12px}
+input[type=range]{width:100%;accent-color:var(--blue);margin:8px 0 0}
+.pnote{font-size:12px;color:var(--mute);margin:6px 6px 0}.perr{font-size:13px;color:#d0312d;margin:8px 6px 0;min-height:1em}
+.ptoast{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);background:rgba(20,20,20,.92);color:#fff;font:600 13px Barlow;padding:7px 14px;border-radius:16px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;z-index:3}
+.ptoast.on{opacity:1}
+.tag{font:600 11px Barlow;color:#fff;background:#1f8a3b;border-radius:8px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.row .tx .tag{color:#fff;font-size:11px;white-space:nowrap}.row .tx .tag.off{background:var(--line);color:var(--mute)}
+.empty{padding:16px;text-align:center;color:var(--mute);font-size:14px}
+/* ---------- watch ---------- */
+.bench{grid-area:watch;background:var(--panel);border-radius:20px;padding:18px 12px 24px;display:grid;justify-items:center;gap:14px;outline:none}
+.bench:focus-visible{box-shadow:0 0 0 3px var(--acc)}
+.models{display:grid;grid-template-columns:repeat(3,auto);background:var(--line);border-radius:12px;padding:3px;gap:3px;max-width:100%}
+.models button{border:0;border-radius:9px;background:none;color:var(--ink);font:600 14px Barlow;min-height:40px;padding:0 12px;cursor:pointer;line-height:1.1}
+.models button small{display:block;font-weight:400;font-size:11px;color:var(--mute)}
+.models button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.models button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.hint{font-size:14px;color:var(--mute);text-align:center;max-width:46ch;margin:0}
+kbd{font:600 13px Barlow;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--bg)}
+.rig{position:relative;padding:0 26px;margin:52px 0 46px}
+.strap{position:absolute;left:50%;transform:translateX(-50%);width:54%;height:70px;background:linear-gradient(90deg,#2b2623,#3b3430 50%,#2b2623);z-index:0}
+.strap.t{top:-48px;border-radius:10px 10px 0 0}.strap.b{bottom:-48px;border-radius:0 0 10px 10px}
+.case{position:relative;z-index:1;box-shadow:0 18px 40px -18px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.25)}
+.case.round{border-radius:50%;background:radial-gradient(circle at 30% 25%,#fbfbfb,#c9c9c6 45%,#8d8d89 70%,#d6d6d2)}
+.case.round::before{content:"";position:absolute;inset:9px;border-radius:50%;background:#111}
+.case.steel{border-radius:30px;background:linear-gradient(135deg,#f3f3f1,#b9b9b5 40%,#8e8e8a 70%,#d4d4d0)}
+.case.steel::before{content:"";position:absolute;inset:7px;border-radius:24px;background:#111}
+.case.plastic{border-radius:24px;background:linear-gradient(160deg,#2e2e2e,#161616)}
+.case.plastic::before{content:"";position:absolute;inset:6px;border-radius:19px;background:#0b0b0b}
+.case.vibe{animation:vibe .32s linear}
+@keyframes vibe{20%{transform:translateX(-3px) rotate(-.6deg)}40%{transform:translateX(3px) rotate(.6deg)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
+@media(prefers-reduced-motion:reduce){.case.vibe{animation:none;box-shadow:0 0 0 4px var(--acc)}}
+.screen{--wbg:#f4f3ee;--wfg:#000;--wmute:#555;--wline:#ccc;--wdim:#aaa;--wacc:#0055AA;position:absolute;transform-origin:0 0;overflow:hidden;background:var(--wbg);transition:background .25s;user-select:none;-webkit-user-select:none}
+.screen.bw{--wbg:#eeeee9}
+.screen.dark{--wbg:#000;--wfg:#fff;--wmute:#aaa;--wline:#444;--wdim:#555;--wacc:#55AAFF}
+.screen.touch{touch-action:none;cursor:pointer}
+.btn{position:absolute;width:12px;height:34px;border:0;padding:0;border-radius:6px;background:linear-gradient(90deg,#9a9a96,#e9e9e6,#9a9a96);box-shadow:0 1px 2px rgba(0,0,0,.4);cursor:pointer;z-index:0}
+.plastic~.btn{background:linear-gradient(90deg,#222,#555,#222)}
+.btn:active{filter:brightness(.85)}.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn::after{content:"";position:absolute;inset:-14px}
+.v{position:absolute;inset:0;font-family:'Roboto Condensed',sans-serif;color:var(--wfg);line-height:1.15}
+.c{position:absolute;left:24px;right:24px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.el{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:inline-block;padding:0 8px;border-radius:99px;font-weight:700;text-align:center}
+.g{color:var(--wmute)}
+.stp{text-align:center;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dots{position:absolute;top:50%;transform:translateY(-50%);display:grid;gap:4px}
+.dots i{width:5px;height:5px;border-radius:50%;background:var(--wdim)}.dots i.on{background:var(--wfg)}
+.mi{position:absolute;left:0;right:0;display:flex;flex-direction:column;justify-content:center}
+.mi .t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mi .s{color:var(--wmute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mi.sel .s{color:inherit;opacity:.85}
+.bd{display:inline-block;padding:0 5px;border-radius:9px;margin-right:5px}
+.ah{position:absolute;border-radius:50%;background:var(--wfg);color:var(--wbg);display:grid;place-items:center;font-weight:700;transform:translate(-50%,-50%)}
+.dep{display:flex;justify-content:space-between;align-items:baseline}
+.rt{display:inline-block;flex:none;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:1px}
+.toast{position:absolute;left:50%;bottom:10%;transform:translateX(-50%);background:var(--wfg);color:var(--wbg);padding:4px 10px;border-radius:14px;font:700 13px 'Roboto Condensed';opacity:0;transition:opacity .2s;white-space:nowrap;pointer-events:none;z-index:5;max-width:94%;overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1}
+/* ---------- side ---------- */
+.side{grid-area:side;display:grid;gap:18px}
+@media(max-width:1180px) and (min-width:761px){.side{grid-template-columns:repeat(2,minmax(0,1fr))}.side .gps{grid-row:span 2}}
+.card{border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h3 span{font-weight:400;font-size:14px;color:var(--mute)}
+.chip{font:600 14px Barlow;min-height:38px;padding:0 12px;border-radius:19px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chip:focus-visible,.pchip:focus-visible,.row:focus-visible,.rowmain:focus-visible,.tabs button:focus-visible,.days button:focus-visible,.seg button:focus-visible{outline:3px solid var(--acc);outline-offset:-2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.big-t{font:800 28px/1 Barlow;font-variant-numeric:tabular-nums}
+.gmap{width:100%;aspect-ratio:8370/5345;display:block;border-radius:10px;background:light-dark(#e9e7e0,#22262a);cursor:crosshair;margin-top:10px}
+.coord{font:600 13px/1.3 Barlow;color:var(--mute);margin:8px 0 0;font-variant-numeric:tabular-nums}
+.frow{display:flex;gap:8px;margin-top:10px}
+.fin{flex:1;font:16px Barlow;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink)}
+.fin:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.saved{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.sv{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.sv button{border:0;background:none;color:var(--ink);font:600 14px Barlow;min-height:36px;padding:0 10px;cursor:pointer}
+.sv button+button{padding:0 10px 0 4px;color:var(--mute)}
+.sv[aria-current=true]{background:var(--ink)}.sv[aria-current=true] button{color:var(--bg)}
+.gmsg{font-size:13px;color:var(--mute);margin:6px 0 0;min-height:1.3em}.gmsg.err{color:var(--acc)}
+.log{list-style:none;margin:10px 0 0;padding:0;max-height:380px;overflow:auto;font-size:13px}
+.log li{padding:6px 0;border-top:1px solid var(--line);display:grid;gap:2px}
+.log .d{color:var(--mute)}.log .d b{color:var(--ink)}.log .w{color:var(--acc)}
+.log code{font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+/* ---------- notes ---------- */
+.arch{border-top:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:20px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cols ul,.two ul{padding-left:18px;margin:6px 0 0}.cols li,.two li{margin:4px 0}
+pre{overflow-x:auto;background:var(--panel);border-radius:12px;padding:14px 16px;font-size:13px;line-height:1.5;margin:10px 0 0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute)}td.n{text-align:right;white-space:nowrap}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:32px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Muni times on Pebble</h1>
+  <p class="lede">A working prototype of the phone app and the watch app together. Pick a watch model, move the simulated GPS (an address, a cross street or the map), and set favorites on the phone, including ones that only show on a schedule, like a commute. The watch shows each active favorite at the stop where you can catch the soonest bus, and when to leave.</p>
+
+  <div class="stage">
+    <div class="phonecol">
+      <p class="lab">Phone app</p>
+      <div class="phone"><div class="pscr" id="papp"></div></div>
+    </div>
+
+    <div class="bench" id="bench" tabindex="0" aria-label="Watch simulator. Use arrow keys, Enter and Escape.">
+      <div class="models" id="models" role="group" aria-label="Watch model"></div>
+      <div class="rig" id="rig"></div>
+      <p class="hint" id="whint"></p>
+    </div>
+
+    <div class="side">
+      <div class="card gps">
+        <h3>Simulated GPS <span>feeds the phone</span></h3>
+        <form class="frow" id="gform" autocomplete="off" style="margin-top:6px"><input class="fin" id="gq" placeholder="Address, cross street, or lat, lon" aria-label="Location: address, cross street, or coordinates"><button class="chip" type="submit">Go</button></form>
+        <p class="gmsg" id="gmsg">Try “Geary &amp; Masonic”, “16th and Mission” or “Irving &amp; 9th Ave”.</p>
+        <svg class="gmap" id="gmap" viewBox="-5340 -2795 8370 5345" role="img" aria-label="Map of San Francisco. Click to move the GPS pin."></svg>
+        <p class="coord" id="gcoord"></p>
+        <form class="frow" id="sform" autocomplete="off"><input class="fin" id="gname" placeholder="Name this spot" aria-label="Name for this location"><button class="chip" type="submit">Save</button></form>
+        <div class="saved" id="gsaved"></div>
+      </div>
+      <div class="card">
+        <h3>Clock <span>simulated</span></h3>
+        <div class="big-t" id="simClock" style="margin-top:4px">--</div>
+        <div class="chips"><button class="chip" data-skip="1">+1 min</button><button class="chip" data-skip="5">+5 min</button><button class="chip" data-skip="60">+1 h</button><button class="chip" data-skip="0">Now</button></div>
+        <div class="chips"><button class="chip" data-jump="wk,8,0">Weekday 8 AM</button><button class="chip" data-jump="wk,17,30">Weekday 5:30 PM</button><button class="chip" data-jump="sat,12,0">Saturday noon</button></div>
+        <form class="frow" id="tform"><input class="fin" type="datetime-local" id="tq" aria-label="Set date and time"><button class="chip" type="submit">Set</button></form>
+      </div>
+      <div class="card">
+        <h3>Phone ⇄ watch messages <span id="msgCount">0</span></h3>
+        <ul class="log" id="log"></ul>
+        <p class="note">Real Muni routes and stop locations (a sample of them); the departure times are made up.</p>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band arch"><div class="wrap">
+  <h2>How the code splits</h2>
+  <p class="lede">The phone app owns settings, favorites and their schedules, location and every network call, and does the choosing. The watch gets a small payload with departure times as clock times, counts down on its own, and lays it out for whichever model it is.</p>
+  <div class="cols">
+    <div><h3>Watch app (C SDK)</h3>
+      <ul><li><b>Cards window</b>: one active favorite per page; Up/Down pages, Select opens details, hold Select for the menu.</li>
+      <li><b>Prompt state</b>: no active favorite in range, so Select opens nearby routes.</li>
+      <li><b>Detail window</b>: the stop, then next departures, live vs scheduled.</li>
+      <li><b>Menu</b>: headroom, refresh, add nearby route (as an always favorite), walk range.</li>
+      <li>Can add a favorite but not remove one or edit schedules; that's phone-only.</li>
+      <li><b>Theme</b>: light, dark, or auto. Auto flips at sunrise and sunset on its own, from two times the phone sends.</li></ul></div>
+    <div><h3>Phone app (PebbleKit JS + settings page)</h3>
+      <ul><li><b>Now</b>: GPS position (read-only), what the watch is showing, which scheduled favorites are on or off.</li>
+      <li><b>Favorites</b>: always-on and scheduled (days + time window). The same route can have several schedules.</li>
+      <li><b>Settings</b>: watch theme, walk range, headroom, walking pace, page order, 511 API key, connected watch.</li>
+      <li>Re-sends to the watch when a schedule window opens or closes.</li></ul></div>
+    <div><h3>Providers for San Francisco</h3>
+      <ul><li><b>Stops and routes</b>: SFMTA's GTFS feed, bundled on the phone and refreshed now and then.</li>
+      <li><b>Live departures</b>: 511 SF Bay's real-time predictions per stop, agency <code>SF</code>, with a free API token.</li>
+      <li><b>Walking</b>: one walking matrix call to the candidate stops; straight-line × 1.3 when offline.</li></ul></div>
+  </div>
+
+  <div class="two">
+    <div><h3>Watch models</h3>
+      <table class="stack"><thead><tr><th>Model</th><th>SDK platform</th><th>Screen</th><th>Colour</th><th>Touch</th></tr></thead><tbody>
+      <tr><td>Pebble 2 Duo</td><td>flint</td><td>144 × 168</td><td>black &amp; white</td><td>no</td></tr>
+      <tr><td>Pebble Time 2</td><td>emery</td><td>200 × 228</td><td>64 colours</td><td>yes</td></tr>
+      <tr><td>Pebble Round 2</td><td>gabbro</td><td>260 × 260 round</td><td>64 colours</td><td>yes</td></tr>
+      </tbody></table>
+      <p class="note">One build targets all three. Layout code branches on round vs rectangle (<code>PBL_ROUND</code>) and colour vs black and white (<code>PBL_COLOR</code>); text sizes come from the screen height. Buttons stay the main input everywhere; touch is an extra on Time 2 and Round 2.</p></div>
+    <div><h3>Choosing the stop</h3>
+<pre>active = always favorites
+       + scheduled ones whose days and window match now
+for fav in active:
+  best = min over stops in range serving fav
+         of first(dep where dep ≥ now + headroom + walk)
+         by (dep, walk)
+cards sorted by leave time (or walk)
+none?  → prompt with nearby routes
+no stops? → offer a wider range</pre></div>
+  </div>
+
+  <div class="two">
+    <div><h3>Messages</h3>
+      <table class="stack"><thead><tr><th>Message</th><th>Direction</th><th>Carries</th></tr></thead><tbody>
+      <tr><td>GET_NEARBY</td><td>watch → phone</td><td>nothing; phone uses its own location</td></tr>
+      <tr><td>NEARBY</td><td>phone → watch</td><td>mode, cards (scheduled ones flagged) or nearby routes, range, headroom, theme with today's sunrise and sunset</td></tr>
+      <tr><td>GET_ROUTES / ROUTES</td><td>both</td><td>route-directions in range, stop, walk, saved flag</td></tr>
+      <tr><td>ADD_FAV</td><td>watch → phone</td><td>route|direction key, saved as always</td></tr>
+      <tr><td>SET_RANGE / SET_HEADROOM</td><td>watch → phone</td><td>minutes</td></tr>
+      <tr><td>SET_THEME</td><td>watch → phone</td><td>auto, light or dark</td></tr>
+      </tbody></table>
+      <p class="note">Schedules never travel to the watch: the phone decides what is active and sends only that.</p></div>
+    <div><h3>Proposed repo layout</h3>
+<pre>pebble-muni/
+  src/c/        main.c  msg.c  cards_window.c
+                detail_window.c  menu.c  countdown.c
+                layout_rect.c   layout_round.c
+  src/pkjs/     index.js        message handlers, refresh
+                nearby.js       pure selection logic
+                schedule.js     active favorites at a time
+                storage.js
+                gtfs/stops.json route + stop index (built)
+                providers/sf511.js  walking.js
+  config/       settings page (Now, Favorites, Settings)
+  tools/        build-stops.js  GTFS zip → stops.json
+  test/         nearby.test.js  schedule.test.js</pre></div>
+  </div>
+
+  <div class="two">
+    <div><h3>About the address box</h3>
+      <p class="note" style="font-size:15px">It only exists in the simulator; the real app reads the phone's GPS. Cross streets resolve instantly from a small built-in map of SF streets. Anything else (a street address, a landmark) is looked up by asking Claude, which is approximate and asks for your permission the first time.</p></div>
+    <div><h3>Still open</h3>
+      <ul><li>Schedule windows that cross midnight (not allowed yet).</li>
+      <li>Should a scheduled favorite also show shortly before its window opens?</li>
+      <li>Headroom: keep until changed (now), or reset after an hour or when you move?</li>
+      <li>Stop hopping: hold the chosen stop for a minute or two so it doesn't flip?</li>
+      <li>Ship the 511 key with the app, or ask each user for one?</li></ul></div>
+  </div>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const store={get(k,d){try{const v=localStorage.getItem('pmuni.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('pmuni.'+k,JSON.stringify(v))}catch(e){}}};
+let simOffset=0;const simNow=()=>Date.now()+simOffset;const nowMin=()=>Math.floor(simNow()/60000);
+const fmt=m=>{const d=new Date(m*60000);return (d.getHours()%12||12)+':'+String(d.getMinutes()).padStart(2,'0')};
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const hm=m=>{if(m>=1440)return'midnight';const h=Math.floor(m/60),mm=m%60;return(h%12||12)+':'+String(mm).padStart(2,'0')+(h<12?' AM':' PM')};
+const span=(a,b)=>{if(a===0&&b>=1440)return'all day';const A=hm(a),B=hm(b);return A.slice(-2)===B.slice(-2)&&b<1440?A.slice(0,-3)+'–'+B:A+'–'+B};
+const daysLabel=ds=>{const s=[...ds].sort().join('');if(s==='12345')return'Mon–Fri';if(s==='06')return'Sat–Sun';if(s==='0123456')return'Every day';return[1,2,3,4,5,6,0].filter(d=>ds.includes(d)).map(d=>DAYS[d]).join(' ')};
+const toHM=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const fromHM=s=>{const[a,b]=String(s).split(':').map(Number);return a*60+(b||0)};
+
+/* ================= data: sample of Muni (real routes and stop locations, made-up times) =================
+   Colours as in stops.json (decision 13): trams Muni's own, snapped to Pebble colours; buses made up. */
+const R=(n,c,hw,ib,ob)=>({name:n,c,hw,dirs:{IB:ib,OB:ob}});
+const ROUTES={
+ 'N':R('Judah','#0055AA',9,'Caltrain','Ocean Beach'),'J':R('Church','#AA5500',12,'Embarcadero','Balboa Park'),
+ 'F':R('Market & Wharves','#AAAA55',15,"Fisherman's Wharf",'Castro'),'1':R('California','#555555',8,'Drumm St','Geary & 33rd Ave'),
+ '5':R('Fulton','#AA0055',12,'Transit Center','Ocean Beach'),'5R':R('Fulton Rapid','#AA0000',9,'Transit Center','Ocean Beach'),
+ '7':R('Haight-Noriega','#5500AA',12,'Transit Center','Ocean Beach'),'14':R('Mission','#550055',9,'Transit Center','Daly City'),
+ '14R':R('Mission Rapid','#AA0000',8,'Transit Center','Daly City'),'22':R('Fillmore','#0000AA',10,'Marina','Third St'),
+ '33':R('Ashbury/18th St','#55AA00',15,'Clement St','Potrero'),'38':R('Geary','#005555',9,'Transit Center','Ocean Beach'),
+ '38R':R('Geary Rapid','#AA0000',7,'Transit Center','Ocean Beach'),'44':R("O'Shaughnessy",'#AA00AA',12,'California St','Hunters Point'),
+ '49':R('Van Ness/Mission','#FF5500',10,'Fort Mason','City College')};
+const ORDER=Object.keys(ROUTES);
+const both=(...rs)=>rs.flatMap(r=>[r+'|IB',r+'|OB']);
+const STOPS=[
+ ['Embarcadero Station',37.7929,-122.3969,['N|IB','N|OB','J|OB']],
+ ['Ferry Building',37.7953,-122.3935,both('F')],
+ ['Drumm St & Clay St',37.7951,-122.3966,['1|OB']],
+ ['Salesforce Transit Center',37.7896,-122.3965,['5|OB','5R|OB','7|OB','38|OB','38R|OB']],
+ ['Mission St & 1st St',37.7900,-122.3972,['14|OB','14R|OB']],
+ ['Montgomery Station',37.7894,-122.4014,both('N','J')],
+ ['Civic Center Station',37.7795,-122.4140,both('N','J')],
+ ['Market St & 8th St',37.7776,-122.4157,both('F')],
+ ['Mission St & 8th St',37.7775,-122.4131,both('14','14R')],
+ ['McAllister St & Larkin St',37.7807,-122.4172,both('5')],
+ ['Van Ness Station',37.7751,-122.4193,[...both('N','J'),'49|IB','49|OB']],
+ ['16th St Mission',37.7650,-122.4196,both('14','14R','22','33','49')],
+ ['Church St & 18th St',37.7612,-122.4282,both('J','33')],
+ ['Church St & Market St',37.7676,-122.4290,both('F')],
+ ['Church St & Duboce Ave',37.7696,-122.4291,both('N','J')],
+ ['Haight St & Fillmore St',37.7719,-122.4306,both('7','22')],
+ ['Geary Blvd & Fillmore St',37.7846,-122.4329,both('22','38','38R')],
+ ['Geary Blvd & Masonic Ave',37.7820,-122.4466,both('38','38R')],
+ ['Fulton St & 8th Ave',37.7733,-122.4653,both('5','5R')],
+ ['Irving St & 9th Ave',37.7641,-122.4665,both('N','44')],
+ ['Lincoln Way & 9th Ave',37.7659,-122.4664,both('7','44')]
+].map(([n,lat,lon,rd],i)=>({id:'st'+(13000+i*7),n,lat,lon,rd}));
+const SAMPLE_PLACES=[['Civic Center',37.7793,-122.4176],['Ferry Building',37.7955,-122.3937],['Dolores Park',37.7596,-122.4269],['Inner Sunset',37.7639,-122.4668],['Geary & Masonic',37.7828,-122.4472],['Twin Peaks',37.7544,-122.4477]].map(([n,lat,lon])=>({n,lat,lon}));
+const LAT0=37.7749,LON0=-122.4194;
+const xy=p=>({x:(p.lon-LON0)*88050,y:(p.lat-LAT0)*111320});
+const unxy=(x,y)=>({lat:LAT0+y/111320,lon:LON0+x/88050});
+const dist=(a,b)=>{const A=xy(a),B=xy(b);return Math.hypot(A.x-B.x,A.y-B.y)};
+const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const DETOUR=1.3,PACE={slow:65,normal:80,fast:95};
+const inSF=(lat,lon)=>lat>37.70&&lat<37.835&&lon>-122.52&&lon<-122.35;
+
+/* ================= sim/geocode.js: cross streets from a small SF street map, else ask Claude ================= */
+const STREETS={};
+const S=(names,pts)=>{for(const n of names.split('|'))STREETS[n]=pts};
+const avLon=n=>n<=19?-122.4586-(n-1)*0.000994:-122.4765-(n-19)*0.001114;
+for(let n=2;n<=48;n++)S(n+' ave',[[37.734,avLon(n)],[37.789,avLon(n)]]);
+S('arguello',[[37.772,avLon(1)],[37.789,avLon(1)]]);
+[['lincoln',37.7659],['irving',37.7641],['judah',37.7620],['kirkham',37.7601],['lawton',37.7582],['moraga',37.7563],['noriega',37.7543],['ortega',37.7524],['pacheco',37.7505],['quintara',37.7486],['rivera',37.7467],['santiago',37.7448],['taraval',37.7429],['ulloa',37.7410],['vicente',37.7391],['wawona',37.7372]].forEach(([n,l])=>S(n,[[l,-122.511],[l,-122.457]]));
+[['cabrillo',37.7748],['balboa',37.7766],['anza',37.7785],['clement',37.7826],['lake',37.7864]].forEach(([n,l])=>S(n,[[l,-122.511],[l,-122.458]]));
+S('geary',[[37.7800,-122.511],[37.7820,-122.4466],[37.7846,-122.4329],[37.7857,-122.4211],[37.7878,-122.4034]]);
+S('fulton',[[37.7720,-122.511],[37.7735,-122.4653],[37.7757,-122.4465],[37.7790,-122.4168]]);
+S('california',[[37.7840,-122.505],[37.7865,-122.4470],[37.7889,-122.4330],[37.7905,-122.4200],[37.7930,-122.3990]]);
+S('haight',[[37.7700,-122.4530],[37.7721,-122.4306],[37.7731,-122.4220]]);
+S('market',[[37.7946,-122.3950],[37.7752,-122.4193],[37.7676,-122.4290],[37.7625,-122.4351],[37.7560,-122.4430]]);
+S('mission',[[37.7915,-122.3955],[37.7900,-122.3972],[37.7769,-122.4107],[37.7698,-122.4200],[37.7650,-122.4196],[37.7522,-122.4184],[37.7424,-122.4224]]);
+S('valencia',[[37.7710,-122.4225],[37.7470,-122.4206]]);S('guerrero',[[37.7700,-122.4244],[37.7470,-122.4228]]);
+S('dolores',[[37.7695,-122.4265],[37.7470,-122.4248]]);S('church',[[37.7700,-122.4292],[37.7612,-122.4282],[37.7470,-122.4270]]);
+S('castro',[[37.7695,-122.4361],[37.7510,-122.4340]]);
+S('van ness|s van ness|south van ness',[[37.8040,-122.4250],[37.7857,-122.4211],[37.7752,-122.4193],[37.7640,-122.4170]]);
+S('polk',[[37.7805,-122.4189],[37.8030,-122.4235]]);S('larkin',[[37.7790,-122.4168],[37.8030,-122.4215]]);
+S('fillmore',[[37.7680,-122.4299],[37.8010,-122.4362]]);S('divisadero',[[37.7690,-122.4368],[37.7985,-122.4425]]);
+S('masonic',[[37.7700,-122.4455],[37.7820,-122.4466],[37.7865,-122.4475]]);S('stanyan',[[37.7660,-122.4530],[37.7790,-122.4555]]);
+S('mcallister',[[37.7807,-122.4172],[37.7783,-122.4360],[37.7760,-122.4530]]);S('hayes',[[37.7770,-122.4210],[37.7745,-122.4400],[37.7735,-122.4500]]);
+S('powell',[[37.7845,-122.4078],[37.8060,-122.4115]]);S('king',[[37.7810,-122.3880],[37.7740,-122.3975]]);
+S('embarcadero|the embarcadero',[[37.8065,-122.4050],[37.7990,-122.3970],[37.7955,-122.3937],[37.7890,-122.3880],[37.7810,-122.3880]]);
+[[14,37.7683],[15,37.7666],[16,37.7650],[17,37.7633],[18,37.7614],[19,37.7598],[20,37.7585],[21,37.7568],[22,37.7553],[23,37.7537],[24,37.7522],[25,37.7505],[26,37.7490]].forEach(([n,l])=>S(n+' st',[[l,-122.4420],[l,-122.3950]]));
+{const se=(p,m)=>({lat:p.lat-m*0.7071/111320,lon:p.lon+m*0.7071/88050});
+ for(let n=1;n<=12;n++){const at={lat:37.7900-(n-1)*0.00187,lon:-122.3972-(n-1)*0.00193},a=se(at,-350),b=se(at,1800);S(n+' st',[[a.lat,a.lon],[b.lat,b.lon]])}
+ [['howard',1],['folsom',2],['harrison',3],['bryant',4]].forEach(([n,k])=>{const a=se({lat:37.7900,lon:-122.3972},250*k),b=se({lat:37.7713,lon:-122.4165},250*k);S(n,[[a.lat,a.lon],[b.lat,b.lon]])})}
+const WORDS=['ave','avenue','av','st','street','blvd','boulevard','way','rd','road','dr','drive','pl','place'];
+function streetCands(raw){let s=raw.toLowerCase().replace(/[.,]/g,' ').replace(/\s+/g,' ').trim();
+ const m=s.match(/^(\d{1,2})(?:st|nd|rd|th)?\s*(ave|avenue|av|st|street)?$/);
+ if(m){const n=+m[1],t=m[2];const out=[];if(!t||/^av/.test(t))out.push(n+' ave');if(!t||/^st/.test(t))out.push(n+' st');return out.filter(k=>STREETS[k])}
+ const w=s.split(' ').filter(x=>!WORDS.includes(x)).join(' ');
+ return[w,s].filter(k=>STREETS[k])}
+function sampleLine(pts){const out=[];for(let i=0;i<pts.length-1;i++){const a=xy({lat:pts[i][0],lon:pts[i][1]}),b=xy({lat:pts[i+1][0],lon:pts[i+1][1]}),n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/20));for(let j=0;j<=n;j++)out.push({x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n})}return out}
+function crossStreets(a,b){let best=null;
+ for(const ka of streetCands(a))for(const kb of streetCands(b)){if(STREETS[ka]===STREETS[kb])continue;const A=sampleLine(STREETS[ka]),B=sampleLine(STREETS[kb]);
+  for(const p of A)for(const q of B){const d=Math.hypot(p.x-q.x,p.y-q.y);if(!best||d<best.d)best={d,x:(p.x+q.x)/2,y:(p.y+q.y)/2}}}
+ return best&&best.d<160?unxy(best.x,best.y):null}
+const title=s=>s.trim().replace(/\s+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+async function geocode(q){
+ const ll=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+ if(ll){const lat=+ll[1],lon=+ll[2];if(!inSF(lat,lon))throw new Error('Those coordinates are outside San Francisco.');return{lat,lon,label:null,src:'coordinates'}}
+ const parts=q.split(/\s*(?:&|\band\b|\bat\b|@|\/|\+)\s*/i).filter(Boolean);
+ if(parts.length===2){const p=crossStreets(parts[0],parts[1]);if(p)return{...p,label:title(parts[0])+' & '+title(parts[1]),src:'street map'}}
+ const sp=spots.find(s=>s.n.toLowerCase()===q.trim().toLowerCase());if(sp)return{lat:sp.lat,lon:sp.lon,label:sp.n,src:'saved spot'};
+ const sample=window.claude&&window.claude.use?await window.claude.use('sample'):null;
+ if(!sample)throw new Error('Only cross streets work here (like “Geary & Masonic”); address lookup needs this page open on claude.ai.');
+ let r;try{r=await sample.json(`You are a geocoder for San Francisco, California. Give the latitude and longitude of this place, as precisely as you can: "${q}". Reply with JSON only, in one of these shapes: {"lat": number, "lon": number, "label": "short name of the place you located"} or {"error": "why it can't be located in San Francisco"}.`,{modelTier:'default'})}
+ catch(e){throw new Error(e&&e.code==='rate_limited'?'Lookup is busy; try again in a minute.':e&&e.code==='not_granted'?'Address lookup was not allowed. Cross streets still work.':'Lookup failed. Try a cross street.')}
+ if(!r||r.error||typeof r.lat!=='number'||typeof r.lon!=='number')throw new Error(r&&r.error?String(r.error):'Couldn’t find that in San Francisco.');
+ if(!inSF(r.lat,r.lon))throw new Error('That place looks to be outside San Francisco.');
+ return{lat:r.lat,lon:r.lon,label:String(r.label||q).slice(0,60),src:'Claude, approximate'}}
+
+/* ================= pkjs/providers (mock; real: GTFS index + 511 + walking API) ================= */
+const gtfs={stopsNear(loc,radiusM){return STOPS.filter(s=>dist(s,loc)<=radiusM)}};
+const sf511={async departures(stop,key,atMin,n){await wait(40);
+  const hw=ROUTES[key.split('|')[0]].hw,off=hash(stop.id+key)%hw;
+  const t0=atMin-(((atMin-off)%hw)+hw)%hw,out=[];
+  for(let i=0;out.length<n&&i<n+8;i++){const sch=t0+i*hw,rt=hash(stop.id+sch)%5!==0,at=sch+(rt?hash(key+sch)%4-1:0);if(at>=atMin)out.push({t:at,rt:rt?1:0})}
+  return out.sort((a,b)=>a.t-b.t)}};
+const walking={async matrix(loc,stops,pace){await wait(80);return stops.map(s=>{const m=Math.round(dist(s,loc)*DETOUR);return{m,min:Math.max(1,Math.ceil(m/pace))}})}};
+
+/* ================= pkjs/sun.js (pure): sunrise equation, ~1 min accuracy ================= */
+const sun={
+ // date: any time on the local day wanted. Returns {rise, set} as epoch ms, or null near the poles.
+ times(date,lat,lon){const rad=Math.PI/180;
+  const n=Math.round(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate(),12)/86400000+2440587.5-2451545),J=n-lon/360;
+  const Ma=(357.5291+0.98560028*J)%360,M=Ma*rad,Cc=1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M);
+  const L=((Ma+Cc+180+102.9372)%360)*rad,Jt=2451545+J+0.0053*Math.sin(M)-0.0069*Math.sin(2*L);
+  const dec=Math.asin(Math.sin(L)*Math.sin(23.4397*rad)),phi=lat*rad;
+  const cw=(Math.sin(-0.833*rad)-Math.sin(phi)*Math.sin(dec))/(Math.cos(phi)*Math.cos(dec));if(cw<-1||cw>1)return null;
+  const w=Math.acos(cw)/rad/360,ms=j=>Math.round((j-2440587.5)*86400000);return{rise:ms(Jt-w),set:ms(Jt+w)}},
+ // the watch gets epoch minutes and decides dark itself, so it flips at sunset with no message
+ isDark(mode,sr,ss,atMin){return mode==='d'||(mode==='a'&&sr!=null&&(atMin<sr||atMin>=ss))}};
+
+/* ================= pkjs/schedule.js + nearby.js (pure, unit-testable) ================= */
+const schedule={
+ isActive(f,date){if(!f.sch)return true;const d=date.getDay(),m=date.getHours()*60+date.getMinutes();return f.sch.days.includes(d)&&m>=f.sch.from&&m<f.sch.to},
+ active(favs,date){const keys=new Set(),always=new Set();for(const f of favs){if(!f.sch)always.add(f.k);if(schedule.isActive(f,date))keys.add(f.k)}
+  return{keys,schedOnly:new Set([...keys].filter(k=>!always.has(k))),always}}};
+const core={
+ describe(k){const[r,d]=k.split('|');return{k,r,c:ROUTES[r].c,h:ROUTES[r].dirs[d],dir:d}},
+ catchable(deps,need,atMin){return deps.filter(d=>d.t-atMin>=need)},
+ pickSoonest(cands,atMin,hr){const by={};
+  for(const c of cands){const d=core.catchable(c.deps,c.walk.min+hr,atMin);if(!d.length)continue;const e={...c,catch:d};
+   const b=by[c.key];if(b)b.n++;
+   if(!b||d[0].t<b.catch[0].t||(d[0].t===b.catch[0].t&&c.walk.min<b.walk.min))by[c.key]={...e,n:b?b.n:1}}
+  return Object.values(by)},
+ nearestPerKey(stops,walks,range){const best={};
+  stops.forEach((s,i)=>{const w=walks[i];if(w.min>range)return;for(const k of s.rd)if(!best[k]||w.min<best[k].walk.min)best[k]={key:k,stop:s,walk:w}});
+  return Object.values(best).sort((a,b)=>a.walk.min-b.walk.min||ORDER.indexOf(a.key.split('|')[0])-ORDER.indexOf(b.key.split('|')[0]))},
+ sortCards(cards,by){return cards.sort(by==='walk'?(a,b)=>a.w-b.w||a.d[0].t-b.d[0].t:(a,b)=>(a.d[0].t-a.w)-(b.d[0].t-b.w)||a.w-b.w)}};
+
+/* ================= pkjs/index.js (phone side) ================= */
+let fid=Date.now();const newId=()=>'f'+(fid++).toString(36);
+const WK=[1,2,3,4,5];
+const THEMES={a:'Auto (sunrise/sunset)',l:'Light',d:'Dark'};
+const DEFAULT_FAVS=()=>[{id:newId(),k:'J|IB',sch:null},{id:newId(),k:'14R|IB',sch:null},{id:newId(),k:'N|IB',sch:{days:WK,from:420,to:600}},{id:newId(),k:'N|OB',sch:{days:WK,from:960,to:1140}}];
+const phone={
+ favs:store.get('favs2',null)||(store.get('favs',null)||[]).map(k=>({id:newId(),k,sch:null})),
+ range:store.get('range',10),pace:store.get('pace','normal'),sort:store.get('sort','leave'),key:store.get('key',''),hr:store.get('hr',0),theme:store.get('theme','a'),
+ loc:store.get('gps',{...SAMPLE_PLACES[0]}),lastList:null,now:null,sig:'',
+ save(){store.set('favs2',this.favs);for(const k of['range','pace','sort','key','hr','theme'])store.set(k,this[k])},
+ radius(){return this.range*PACE[this.pace]/DETOUR},
+ th(){const t=sun.times(new Date(simNow()),this.loc.lat,this.loc.lon);return{m:this.theme,sr:t?Math.round(t.rise/60000):null,ss:t?Math.round(t.set/60000):null}},
+ act(){return schedule.active(this.favs,new Date(simNow()))},
+ async handle(m){
+  switch(m.type){
+   case'GET_NEARBY':return this.pushNearby();
+   case'GET_ROUTES':this.lastList='routes';return this.pushRoutes();
+   case'ADD_FAV':if(!this.favs.some(f=>f.k===m.k&&!f.sch))this.favs.push({id:newId(),k:m.k,sch:null});ptoast('Watch added '+m.k.replace('|',' '));break;
+   case'SET_RANGE':this.range=m.min;break;
+   case'SET_THEME':this.theme=m.m;ptoast('Watch theme: '+THEMES[m.m]);break;
+   case'SET_HEADROOM':this.hr=m.min;ptoast(m.min?'Watch set '+m.min+' min headroom':'Watch cleared headroom');break;
+   default:return}
+  this.changed()},
+ async changed(){this.save();renderPhone();drawGps();await this.pushNearby();if(this.lastList==='routes')this.pushRoutes()},
+ async inRange(){const stops=gtfs.stopsNear(this.loc,this.radius()*1.05);const walks=await walking.matrix(this.loc,stops,PACE[this.pace]);
+  return{stops,walks,opts:core.nearestPerKey(stops,walks,this.range)}},
+ async pushNearby(){
+  const at=nowMin(),A=this.act();this.sig=[...A.keys].sort().join();
+  const{stops,walks,opts}=await this.inRange(),base={range:this.range,hr:this.hr,nfav:this.favs.length,th:this.th()};
+  if(!opts.length){this.now={mode:'nostops'};renderPhone();return send('phone',{type:'NEARBY',mode:'nostops',...base})}
+  const cands=[];stops.forEach((s,i)=>{if(walks[i].min>this.range)return;for(const k of s.rd)if(A.keys.has(k))cands.push({key:k,stop:s,walk:walks[i]})});
+  await Promise.all(cands.map(async c=>{c.deps=await sf511.departures(c.stop,c.key,at,8)}));
+  const picks=core.pickSoonest(cands,at,this.hr);
+  if(!picks.length){const routes=opts.map(o=>{const{dir,...d}=core.describe(o.key);return{...d,s:o.stop.n,w:o.walk.min,fav:A.always.has(o.key)?1:0}});
+   this.now={mode:'prompt',routes};renderPhone();return send('phone',{type:'NEARBY',mode:'prompt',...base,routes})}
+  const cards=core.sortCards(picks.map(p=>{const{dir,...d}=core.describe(p.key);return{...d,s:p.stop.n,w:p.walk.min,m:p.walk.m,d:p.catch.slice(0,4),...(A.schedOnly.has(p.key)?{sc:1}:{})}}),this.sort);
+  this.now={mode:'cards',cards:cards.map(c=>({...c,n:picks.find(p=>p.key===c.k).n}))};renderPhone();
+  send('phone',{type:'NEARBY',mode:'cards',...base,cards})},
+ async pushRoutes(){const{opts}=await this.inRange(),A=this.act();
+  send('phone',{type:'ROUTES',items:opts.map(o=>{const{dir,...d}=core.describe(o.key);return{...d,s:o.stop.n,w:o.walk.min,fav:A.always.has(o.key)?1:0,...(A.keys.has(o.key)&&!A.always.has(o.key)?{sc:1}:{})}})})}};
+if(!store.get('favs2',null)&&!phone.favs.length)phone.favs=DEFAULT_FAVS();
+
+/* ================= bridge (AppMessage stand-in) ================= */
+let nMsg=0;
+function logLine(dir,type,detail,cls){nMsg++;$('#msgCount').textContent=nMsg;const li=document.createElement('li');
+ li.innerHTML=`<span class="d ${cls||''}">${esc(dir)} <b>${esc(type)}</b></span>${detail?`<code>${esc(detail)}</code>`:''}`;
+ const l=$('#log');l.prepend(li);while(l.children.length>50)l.lastChild.remove()}
+function send(from,msg){const j=JSON.stringify(msg),{type,...rest}=msg,body=JSON.stringify(rest);
+ logLine(from==='watch'?'watch → phone':'phone → watch',type,`${j.length} B  ${body.length>110?body.slice(0,110)+'…':body==='{}'?'':body}`);
+ setTimeout(()=>from==='watch'?phone.handle(msg):watch.onMessage(msg),110)}
+
+/* ================= config/ (phone app UI) ================= */
+const papp=$('#papp');
+const ui={tab:'now',sub:null,q:'',route:null,ed:null,err:''};
+let ptT;function ptoast(t){const el=$('#ptoast');if(!el)return;el.textContent=t;el.classList.add('on');clearTimeout(ptT);ptT=setTimeout(()=>el.classList.remove('on'),1700)}
+const rb=(r,c)=>`<span class="rb" style="background:${esc(c)};color:${fgc(c)}">${esc(r)}</span>`;
+const fgc=c=>(c==='#AAAA55'||c==='#55AA00')?'#000':'#fff';
+const dirName=d=>d==='IB'?'Inbound':'Outbound';
+const schLabel=s=>s?daysLabel(s.days)+' · '+span(s.from,s.to):'Always';
+const ICON={now:'<path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" fill="currentColor"/>',
+ favs:'<path d="M12 3l2.8 5.9 6.2.8-4.6 4.3 1.2 6.2L12 17.2 6.4 20.2l1.2-6.2L3 9.7l6.2-.8z" fill="currentColor"/>',
+ set:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="2"/>'};
+function nearKeys(){const pace=PACE[phone.pace],s=new Set();for(const st of STOPS){const min=Math.ceil(dist(st,phone.loc)*DETOUR/pace);if(min<=phone.range)st.rd.forEach(k=>s.add(k))}return s}
+function nearestStop(){let b=null,bd=1e9;for(const s of STOPS){const d=dist(s,phone.loc);if(d<bd){bd=d;b=s}}return{s:b,min:Math.ceil(bd*DETOUR/PACE[phone.pace])}}
+
+function mapInner(){const P=xy,L=P(phone.loc),A=phone.act(),r=phone.radius();let h='';
+ const gg1=P({lat:37.7735,lon:-122.48}),gg2=P({lat:37.7655,lon:-122.4545}),pn1=P({lat:37.7735,lon:-122.4545}),pn2=P({lat:37.7715,lon:-122.4470});
+ h+=`<rect x="${gg1.x}" y="${-gg1.y}" width="${gg2.x-gg1.x}" height="${gg1.y-gg2.y}" fill="#6a9" fill-opacity=".35"/><rect x="${pn1.x}" y="${-pn1.y}" width="${pn2.x-pn1.x}" height="${pn1.y-pn2.y}" fill="#6a9" fill-opacity=".35"/>`;
+ for(const k of['market','geary','mission','van ness','fulton','19 ave','california'])h+=`<polyline points="${STREETS[k].map(([la,lo])=>{const p=P({lat:la,lon:lo});return p.x+','+(-p.y)}).join(' ')}" fill="none" stroke="currentColor" stroke-opacity=".16" stroke-width="${k==='market'?70:45}"/>`;
+ const m2=P({lat:37.7625,lon:-122.4351});
+ h+=`<text x="${m2.x+500}" y="${-m2.y-250}" font-size="230" font-family="Barlow" fill="currentColor" fill-opacity=".45" transform="rotate(-38 ${m2.x+500} ${-m2.y-250})">Market St</text>`;
+ h+=`<text x="${gg1.x+300}" y="${-gg2.y+330}" font-size="230" font-family="Barlow" fill="currentColor" fill-opacity=".45">Golden Gate Park</text>`;
+ h+=`<circle cx="${L.x}" cy="${-L.y}" r="${r}" fill="#0a62d0" fill-opacity=".1" stroke="#0a62d0" stroke-width="22" stroke-dasharray="70 50"/>`;
+ for(const s of STOPS){const p=P(s),f=s.rd.some(k=>A.keys.has(k));h+=`<circle cx="${p.x}" cy="${-p.y}" r="${f?120:95}" fill="${f?'#bf1e2e':'#8a8a85'}"><title>${esc(s.n)}</title></circle>`}
+ h+=`<circle cx="${L.x}" cy="${-L.y}" r="120" fill="#0a62d0" stroke="#fff" stroke-width="40"/>`;
+ return h}
+
+function nowTab(){const n=phone.now,at=nowMin(),hr=phone.hr,ns=nearestStop(),A=phone.act();
+ let h=`<div class="sec">Your location (GPS)</div><div class="grp"><svg class="pmap" viewBox="-5340 -2795 8370 5345" role="img" aria-label="Map around your GPS position">${mapInner()}</svg>
+  <div class="row"><div class="tx"><b>${esc(phone.label||phone.loc.lat.toFixed(4)+', '+phone.loc.lon.toFixed(4))}</b><span>Nearest stop: ${esc(ns.s.n)} · ${ns.min} min</span></div></div></div>
+  <p class="pnote">${phone.range} min walk range${hr?` · ${hr} min headroom`:''}</p><div class="sec">On your watch</div>`;
+ if(!n)h+='<div class="grp"><div class="empty">Loading…</div></div>';
+ else if(n.mode==='nostops')h+=`<div class="grp"><div class="empty">No Muni stops within ${phone.range} min walk.</div></div><button class="pbtn" data-act="tab" data-t="set">Widen walk range</button>`;
+ else if(n.mode==='prompt')h+=`<div class="grp"><div class="empty">None of your active favorites stop within ${phone.range} min walk. ${n.routes.length} route-directions do.</div></div><button class="pbtn" data-act="addnear">Add a nearby route</button>`;
+ else h+=`<div class="grp">${n.cards.map(c=>{const d=c.d.filter(x=>x.t-at>=c.w+hr),l=d[0]?d[0].t-at-c.w-hr:null;
+  return`<div class="row">${rb(c.r,c.c)}<div class="tx"><b>to ${esc(c.h)}${c.sc?'<span class="tag">scheduled</span>':''}</b><span>${esc(c.s)} · ${c.w} min walk${c.n>1?` · soonest of ${c.n} stops`:''}</span><span>${d.slice(0,3).map(x=>fmt(x.t)+(x.rt?'':'*')).join(' · ')}</span></div>
+  <div class="lv">${l==null?'–':l<=0?'Go':l}<small>${l==null?'':l<=0?'now':'min to leave'}</small></div></div>`}).join('')}</div><p class="pnote">* scheduled, no live prediction.</p>`;
+ const sch=phone.favs.filter(f=>f.sch);
+ if(sch.length)h+=`<div class="sec">Scheduled favorites · ${DAYS[new Date(simNow()).getDay()]} ${fmt(at)}</div><div class="grp">${sch.map(f=>{const d=core.describe(f.k),on=schedule.isActive(f,new Date(simNow()));
+  return`<div class="row">${rb(d.r,d.c)}<div class="tx"><b>to ${esc(d.h)}<span class="tag${on?'':' off'}">${on?'on now':'off'}</span></b><span>${esc(schLabel(f.sch))}</span></div></div>`}).join('')}</div>`;
+ return h}
+
+function favRow(f){const d=core.describe(f.k),on=schedule.isActive(f,new Date(simNow()));
+ return`<div class="row"><button class="rowmain" data-act="edit" data-id="${esc(f.id)}">${rb(d.r,d.c)}<div class="tx"><b>to ${esc(d.h)}${f.sch?`<span class="tag${on?'':' off'}">${on?'on now':'off'}</span>`:''}</b><span>${esc(ROUTES[d.r].name)} · ${dirName(d.dir)}</span>${f.sch?`<span>${esc(schLabel(f.sch))}</span>`:''}</div></button><button class="x" data-act="rmfav" data-id="${esc(f.id)}" aria-label="Remove ${esc(d.r)} to ${esc(d.h)}">✕</button></div>`}
+function favsTab(){
+ if(ui.sub==='route'){const near=nearKeys(),q=ui.q.trim().toLowerCase();
+  const list=ORDER.filter(r=>!q||(r+' '+ROUTES[r].name).toLowerCase().includes(q));
+  return`<input class="srch" id="psrch" type="search" placeholder="Search routes" value="${esc(ui.q)}" aria-label="Search routes"><div class="grp">${list.map(r=>{const nr=near.has(r+'|IB')||near.has(r+'|OB');
+   return`<button class="row" data-act="pickroute" data-r="${esc(r)}">${rb(r,ROUTES[r].c)}<div class="tx"><b>${esc(ROUTES[r].name)}${nr?'<span class="tag">nearby</span>':''}</b></div><span class="ch">›</span></button>`}).join('')||'<div class="empty">No route matches</div>'}</div>`}
+ if(ui.sub==='dir'){const r=ui.route,RR=ROUTES[r],near=nearKeys();
+  return`<div class="sec">Which direction?</div><div class="grp">${['IB','OB'].map(d=>{const k=r+'|'+d,n=phone.favs.filter(f=>f.k===k).length;
+   return`<button class="row" data-act="pickdir" data-k="${esc(k)}">${rb(r,RR.c)}<div class="tx"><b>to ${esc(RR.dirs[d])}</b><span>${dirName(d)}${near.has(k)?' · stops nearby':''}${n?` · saved ${n}×`:''}</span></div><span class="ch">›</span></button>`}).join('')}</div>`}
+ if(ui.sub==='when'){const e=ui.ed,d=core.describe(e.k);
+  let h=`<div class="grp"><div class="row">${rb(d.r,d.c)}<div class="tx"><b>to ${esc(d.h)}</b><span>${esc(ROUTES[d.r].name)} · ${dirName(d.dir)}</span></div></div></div>
+  <div class="sec">When should it show on the watch?</div><div class="seg"><button data-act="wmode" data-v="always" aria-pressed="${!e.sched}">Always</button><button data-act="wmode" data-v="sched" aria-pressed="${e.sched}">On a schedule</button></div>`;
+  if(e.sched)h+=`<div class="sec">Days</div><div class="grp pad"><div class="days">${[1,2,3,4,5,6,0].map(i=>`<button data-act="day" data-d="${i}" aria-pressed="${e.days.includes(i)}" aria-label="${DAYS[i]}">${DAYS[i][0]}</button>`).join('')}</div></div>
+   <div class="sec">Time window</div><div class="grp pad"><div class="times"><label>From<input type="time" id="wfrom" value="${toHM(e.from)}"></label><label>Until<input type="time" id="wto" value="${toHM(Math.min(e.to,1439))}"></label></div></div>
+   <div class="sec">Quick picks</div><div class="pchips"><button class="pchip" data-act="preset" data-p="am">Weekday mornings</button><button class="pchip" data-act="preset" data-p="pm">Weekday evenings</button><button class="pchip" data-act="preset" data-p="we">Weekends</button></div>`;
+  return h+`<p class="perr">${esc(ui.err)}</p><button class="pbtn" data-act="save">${e.id?'Save changes':'Add favorite'}</button>${e.id?'<button class="pbtn danger" data-act="del">Remove favorite</button>':''}`}
+ const al=phone.favs.filter(f=>!f.sch),sc=phone.favs.filter(f=>f.sch);
+ return`<div class="sec">Always</div><div class="grp">${al.map(favRow).join('')||'<div class="empty">None yet.</div>'}</div>
+  <div class="sec">Scheduled</div><div class="grp">${sc.map(favRow).join('')||'<div class="empty">None yet. Good for commutes: one direction in the morning, the other in the evening.</div>'}</div>
+  <p class="pnote">Tap a favorite to change when it shows.</p><button class="pbtn" data-act="add">Add favorite</button>`}
+
+function setTab(){const m=Math.round(phone.range*PACE[phone.pace]);
+ const seg=(act,cur,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button data-act="${act}" data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`;
+ return`<div class="sec">Connected watch</div><div class="grp"><div class="row"><div class="tx"><b>${esc(M.name)}</b><span>${M.plat} · ${M.w}×${M.h}${M.round?' round':''} · ${M.color?'colour':'black & white'}</span></div></div></div>
+  <div class="sec">Watch theme</div><div class="grp pad">${seg('theme',phone.theme,[['a','Auto'],['l','Light'],['d','Dark']])}</div>
+  <p class="pnote">${(()=>{const t=phone.th();return t.sr?`Auto is dark before sunrise (${fmt(t.sr)} AM) and after sunset (${fmt(t.ss)} PM) at your location today.`:'Auto: no sunrise/sunset at this latitude today.'})()}</p>
+  <div class="sec">Walk range</div><div class="grp pad"><div style="display:flex;justify-content:space-between"><b id="rngv">${phone.range} min</b><span id="rngm" style="color:var(--mute)">about ${m} m</span></div>
+  <input type="range" id="prange" min="2" max="20" step="1" value="${phone.range}" aria-label="Walk range in minutes"></div>
+  <div class="sec">Headroom</div><div class="grp pad">${seg('hr',String(phone.hr),[['0','None'],['2','2 min'],['5','5 min'],['10','10 min']])}</div>
+  <p class="pnote">Extra time to get out the door, added to every walk. Also set from the watch menu.</p>
+  <div class="sec">Walking pace</div><div class="grp pad">${seg('pace',phone.pace,[['slow','Relaxed'],['normal','Normal'],['fast','Brisk']])}</div>
+  <div class="sec">Watch page order</div><div class="grp pad">${seg('sort',phone.sort,[['leave','Leave soonest'],['walk','Shortest walk']])}</div>
+  <div class="sec">Muni data</div><div class="grp pad"><label for="pkey" style="font-size:13px;color:var(--mute)">511 SF Bay API key</label><input class="srch" id="pkey" style="background:var(--app);margin-top:4px" placeholder="Paste token" value="${esc(phone.key)}" autocomplete="off"></div>
+  <p class="pnote">The prototype uses sample times and ignores the key.</p>
+  <button class="pbtn ghost" data-act="reset">Reset to sample favorites</button>`}
+
+function renderPhone(){const keepScroll=papp.querySelector('.pb')?.scrollTop||0,focus=document.activeElement?.id;
+ const titles={now:'Now',favs:ui.sub==='route'?'Add favorite':ui.sub==='dir'?ROUTES[ui.route].name:ui.sub==='when'?(ui.ed.id?'Edit favorite':'When'):'Favorites',set:'Settings'};
+ const body=ui.tab==='now'?nowTab():ui.tab==='favs'?favsTab():setTab();
+ const tb=(t,l)=>`<button data-act="tab" data-t="${t}" aria-current="${ui.tab===t}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${l}</button>`;
+ papp.innerHTML=`<div class="sb"><span>${fmt(nowMin())}</span><span>5G</span></div>
+  <div class="ph">${ui.sub?`<button class="back" data-act="up">‹ Back</button>`:''}<h4>${esc(titles[ui.tab])}</h4></div>
+  <div class="pb">${body}</div><nav class="tabs">${tb('now','Now')}${tb('favs','Favorites')}${tb('set','Settings')}</nav><div class="ptoast" id="ptoast"></div>`;
+ papp.querySelector('.pb').scrollTop=keepScroll;
+ if(focus==='psrch'){const s=$('#psrch');s.focus();s.setSelectionRange(s.value.length,s.value.length)}}
+
+const PRESET={am:{days:WK,from:420,to:600},pm:{days:WK,from:960,to:1140},we:{days:[6,0],from:0,to:1440}};
+papp.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,E=ui.ed;
+ if(a==='tab'){ui.tab=b.dataset.t;ui.sub=null;ui.q='';renderPhone()}
+ if(a==='hr'){phone.hr=+b.dataset.v;phone.changed()}
+ if(a==='add'){ui.sub='route';ui.q='';renderPhone()}
+ if(a==='addnear'){ui.tab='favs';ui.sub='route';ui.q='';renderPhone()}
+ if(a==='up'){ui.sub=ui.sub==='when'?(E&&E.id?null:'dir'):ui.sub==='dir'?'route':null;ui.err='';renderPhone()}
+ if(a==='pickroute'){ui.route=b.dataset.r;ui.sub='dir';renderPhone()}
+ if(a==='pickdir'){ui.ed={id:null,k:b.dataset.k,sched:false,days:[...WK],from:420,to:600};ui.err='';ui.sub='when';renderPhone()}
+ if(a==='edit'){const f=phone.favs.find(x=>x.id===b.dataset.id);ui.route=f.k.split('|')[0];ui.ed={id:f.id,k:f.k,sched:!!f.sch,days:f.sch?[...f.sch.days]:[...WK],from:f.sch?f.sch.from:420,to:f.sch?f.sch.to:600};ui.err='';ui.sub='when';renderPhone()}
+ if(a==='wmode'){E.sched=b.dataset.v==='sched';ui.err='';renderPhone()}
+ if(a==='day'){const d=+b.dataset.d;E.days=E.days.includes(d)?E.days.filter(x=>x!==d):[...E.days,d];renderPhone()}
+ if(a==='preset'){const p=PRESET[b.dataset.p];E.days=[...p.days];E.from=p.from;E.to=p.to;ui.err='';renderPhone()}
+ if(a==='save'){
+  if(E.sched&&!E.days.length){ui.err='Pick at least one day.';return renderPhone()}
+  if(E.sched&&E.to<=E.from){ui.err='“Until” has to be later than “From” (windows can’t cross midnight yet).';return renderPhone()}
+  if(!E.sched&&phone.favs.some(f=>f.k===E.k&&!f.sch&&f.id!==E.id)){ui.err='This one is already an always favorite.';return renderPhone()}
+  const sch=E.sched?{days:[...E.days].sort(),from:E.from,to:E.to}:null;
+  if(E.id){const f=phone.favs.find(x=>x.id===E.id);f.sch=sch}else phone.favs.push({id:newId(),k:E.k,sch});
+  ptoast(E.id?'Saved':'Added '+E.k.split('|')[0]+(sch?' · '+schLabel(sch):''));ui.sub=null;ui.ed=null;phone.changed()}
+ if(a==='del'){phone.favs=phone.favs.filter(f=>f.id!==E.id);ui.sub=null;ui.ed=null;ptoast('Removed');phone.changed()}
+ if(a==='rmfav'){phone.favs=phone.favs.filter(f=>f.id!==b.dataset.id);ptoast('Removed');phone.changed()}
+ if(a==='theme'){phone.theme=b.dataset.v;phone.changed()}
+ if(a==='pace'){phone.pace=b.dataset.v;phone.changed()}
+ if(a==='sort'){phone.sort=b.dataset.v;phone.changed()}
+ if(a==='reset'){phone.favs=DEFAULT_FAVS();phone.range=10;phone.pace='normal';phone.sort='leave';phone.hr=0;phone.theme='a';ptoast('Reset');phone.changed()}});
+let rT;
+papp.addEventListener('input',e=>{const id=e.target.id;
+ if(id==='psrch'){ui.q=e.target.value;renderPhone()}
+ if(id==='pkey'){phone.key=e.target.value;phone.save()}
+ if(id==='wfrom'&&e.target.value)ui.ed.from=fromHM(e.target.value);
+ if(id==='wto'&&e.target.value){const v=fromHM(e.target.value);ui.ed.to=v===1439?1440:v}
+ if(id==='prange'){phone.range=+e.target.value;$('#rngv').textContent=phone.range+' min';$('#rngm').textContent='about '+Math.round(phone.range*PACE[phone.pace])+' m';clearTimeout(rT);rT=setTimeout(()=>phone.changed(),350)}});
+
+/* ================= src/c (watch side) ================= */
+// One build, three platforms. Layouts branch on round/rect and colour/BW, like PBL_ROUND / PBL_COLOR.
+const MODELS={
+ duo:{name:'Pebble 2 Duo',plat:'flint',w:144,h:168,round:false,color:false,touch:false,disp:216,bez:[12,30],cls:'plastic',f:{xs:11,sm:13,md:14,lg:16,big:36,pill:15,row:36}},
+ time2:{name:'Pebble Time 2',plat:'emery',w:200,h:228,round:false,color:true,touch:true,disp:250,bez:[14,26],cls:'steel',f:{xs:13,sm:15,md:17,lg:20,big:50,pill:20,row:46}},
+ round2:{name:'Pebble Round 2',plat:'gabbro',w:260,h:260,round:true,color:true,touch:true,disp:290,bez:[13,13],cls:'round',f:{xs:14,sm:15,md:17,lg:20,big:50,pill:23,row:42}}};
+let MK=store.get('model','round2');if(!MODELS[MK])MK='round2';let M=MODELS[MK];
+const C=hex=>M.color?hex:'var(--wfg)';
+const HL=()=>M.color?'#0055AA':'var(--wfg)';
+const HLfg=()=>M.color?'#fff':'var(--wbg)';
+const pillFg=hex=>M.color?fgc(hex):'var(--wbg)';
+
+const st={mode:'loading',cards:[],routes:null,range:10,hr:0,nfav:0,idx:0,lastReq:0,lastGo:null,th:{m:'a',sr:null,ss:null},dark:false};
+const view=()=>$('#view');
+let toastT;function toast(t){const el=$('#toast');if(!el)return;el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),1600)}
+function ah(b,t){const sz=M.w<160?20:26;const p=M.round?{back:[36,76],up:[224,76],select:[226,130],down:[224,184]}[b]:{back:[sz/2+3,M.h*.3],up:[M.w-sz/2-3,M.h*.25],select:[M.w-sz/2-3,M.h/2],down:[M.w-sz/2-3,M.h*.75]}[b];
+ return`<div class="ah" style="left:${p[0]}px;top:${p[1]}px;width:${sz}px;height:${sz}px;font-size:${sz*.55}px">${t}</div>`}
+const badge=x=>`<span class="bd" style="background:${esc(C(x.c))};color:${pillFg(x.c)};font-size:${M.f.sm-1}px">${esc(x.r)}</span>`;
+const live=c=>c.d.filter(d=>d.t-nowMin()-c.w-st.hr>=0);
+const leaveColor=l=>!M.color?'var(--wfg)':st.dark?(l<=0?'#FF5555':l<=2?'#FFAA00':'#55FF55'):(l<=0?'#FF0000':l<=2?'#FF5500':'#00AA00');
+const stopHtml=n=>esc(n).replace(' &amp; ','<br>&amp; ');
+const clockIco=s=>`<svg width="${s}" height="${s}" viewBox="0 0 12 12" style="vertical-align:-1px;margin-right:3px"><circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 3v3l2 1.3" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>`;
+const rtDot=d=>`<span class="rt" style="${d.rt?'background:'+C('#00AA00'):'box-shadow:inset 0 0 0 1.5px var(--wmute)'}"></span>`;
+const col=(inner,pad)=>`<div style="position:absolute;inset:0;padding:${pad||'3px 6px'};display:flex;flex-direction:column;align-items:center;text-align:center">${inner}</div>`;
+const statusBar=()=>`<div style="font-size:${M.f.xs}px;font-weight:700;flex:none">${fmt(nowMin())}</div>`;
+
+function renderMenu(title,list,idx){const f=M.f;
+ if(M.round){let h=`<div class="c" style="top:0;left:0;right:0;padding-top:12px;height:36px;font-size:14px;font-weight:700;color:var(--wmute);background:var(--wbg);z-index:2">${esc(title)}</div>`;
+  for(let o=-2;o<=2;o++){const it=list[idx+o];if(!it)continue;const hgt=o?42:58,top=o===0?101:o>0?159+(o-1)*42:101+o*42;
+   h+=`<div class="mi${o?'':' sel'}" style="top:${top}px;height:${hgt}px;padding:0 36px;text-align:center;${o?'opacity:.7':`background:${HL()};color:${HLfg()}`}"><div class="t" style="font-size:${o?16:19}px">${it.badge?badge(it.badge):''}${esc(it.t)}</div>${it.sub?`<div class="s" style="font-size:13px">${esc(it.sub)}</div>`:''}</div>`}
+  return h}
+ const th=f.xs+10,rh=f.row,vh=M.h-th,max=Math.max(0,list.length*rh-vh),off=Math.min(max,Math.max(0,idx*rh-(vh-rh)/2));
+ let h=`<div style="position:absolute;left:0;right:0;top:0;height:${th}px;display:flex;align-items:center;justify-content:center;font-size:${f.xs}px;font-weight:700;background:var(--wbg);border-bottom:1px solid var(--wfg);z-index:2">${esc(title)}</div>`;
+ list.forEach((it,i)=>{const top=th+i*rh-off;if(top<th-rh||top>M.h)return;const sel=i===idx;
+  h+=`<div class="mi${sel?' sel':''}" style="top:${top}px;height:${rh}px;padding:0 8px;${sel?`background:${HL()};color:${HLfg()}`:''};border-bottom:1px solid var(--wline)"><div class="t" style="font-size:${f.md}px">${it.badge?badge(it.badge):''}${esc(it.t)}</div>${it.sub?`<div class="s" style="font-size:${f.xs}px">${esc(it.sub)}</div>`:''}</div>`});
+ return h}
+const menuMsg=(title,t)=>M.round?`<div class="c" style="top:12px;font-size:14px;font-weight:700;color:var(--wmute)">${esc(title)}</div><div class="c" style="top:112px;font-size:18px;font-weight:700;white-space:normal">${esc(t)}</div>`
+ :col(`<div style="font-size:${M.f.xs}px;font-weight:700">${esc(title)}</div><div style="margin:auto;font-size:${M.f.md}px;font-weight:700">${esc(t)}</div>`);
+function MenuWin(title,items,onSel,opts={}){const w={idx:0,onPush:opts.onPush,
+ render(){const l=items();if(l==null)return menuMsg(title,'Loading…');if(!l.length)return menuMsg(title,opts.empty||'Nothing here');w.idx=Math.min(w.idx,l.length-1);return renderMenu(title,l,w.idx)},
+ up(){if(w.idx>0){w.idx--;watch.render()}},down(){const l=items();if(l&&w.idx<l.length-1){w.idx++;watch.render()}},
+ select(){const l=items();l&&l[w.idx]&&onSel(l[w.idx],w)}};return w}
+// Favorites can be added from the watch but only removed or scheduled on the phone.
+function RoutesWin(fromPrompt){return MenuWin('Nearby routes',()=>st.routes&&st.routes.map(r=>({t:'to '+r.h,sub:(r.fav?'★ saved · ':r.sc?'scheduled · ':'')+r.w+' min walk',badge:r,raw:r})),
+ it=>{const r=it.raw;if(r.fav){toast('Already a favorite');return}watch.send({type:'ADD_FAV',k:r.k});toast('Added '+r.r);if(fromPrompt)watch.pop()},
+ {empty:'No routes in range',onPush(){st.routes=null;watch.send({type:'GET_ROUTES'})}})}
+function RangeWin(){return MenuWin('Walk range',()=>[5,10,15,20].map(n=>({t:n+' min',sub:n===st.range?'✓ current':'',n})),
+ it=>{watch.send({type:'SET_RANGE',min:it.n});st.mode='loading';toast('Range '+it.n+' min');watch.pop()})}
+function HeadroomWin(){return MenuWin('Headroom',()=>[0,2,5,10].map(n=>({t:n?'+'+n+' min':'None',sub:n===st.hr?'✓ current':n?'to get out the door':'leave as you walk',n})),
+ it=>{st.hr=it.n;watch.send({type:'SET_HEADROOM',min:it.n});toast(it.n?'Leaving '+it.n+' min earlier':'No headroom');watch.pop();watch.pop()})}
+function ThemeWin(){return MenuWin('Theme',()=>[['a','Auto','sunrise / sunset'],['l','Light',''],['d','Dark','']].map(([m,t,s])=>({t,sub:m===st.th.m?'✓ current':s,m})),
+ it=>{st.th={...st.th,m:it.m};watch.send({type:'SET_THEME',m:it.m});toast('Theme: '+it.t);watch.pop();watch.pop()})}
+function MainMenu(){return MenuWin('Menu',()=>[
+ {t:'Headroom',sub:st.hr?'+'+st.hr+' min':'None',a:'hr'},{t:'Theme',sub:{a:'Auto',l:'Light',d:'Dark'}[st.th.m]+(st.th.m==='a'?(st.dark?' · night':' · day'):''),a:'th'},{t:'Refresh',a:'r'},{t:'Add nearby route',sub:'within '+st.range+' min',a:'add'},{t:'Walk range',sub:st.range+' min',a:'range'}],
+ it=>{if(it.a==='r'){watch.pop();watch.request(true);toast('Refreshing')}if(it.a==='hr')watch.push(HeadroomWin());if(it.a==='th')watch.push(ThemeWin());if(it.a==='add')watch.push(RoutesWin(false));if(it.a==='range')watch.push(RangeWin())})}
+
+function DetailWin(k){return{up(){},down(){},select(){},
+ render(){const c=st.cards.find(x=>x.k===k),f=M.f;
+  if(!c)return menuMsg('','No longer in range');
+  const deps=live(c),now=nowMin(),n=M.w<160?3:4;
+  const rows=deps.slice(0,n).map(d=>`<div class="dep" style="width:100%;font-size:${f.sm}px"><b style="font-size:${f.lg}px">${fmt(d.t)}</b><span>${rtDot(d)}in ${d.t-now} min</span></div>`).join('')||`<div style="margin:auto">No catchable buses</div>`;
+  if(M.round)return`<div class="c" style="top:20px;font-size:15px">${badge(c)}<b>to ${esc(c.h)}</b></div>
+   <div class="stp" style="position:absolute;left:40px;right:40px;top:42px;font-size:18px;line-height:20px">${stopHtml(c.s)}</div>
+   <div class="c g" style="top:84px;font-size:14px">Walk ${c.w} min · ${c.m} m${st.hr?` · +${st.hr}`:''}</div>
+   <div style="position:absolute;left:52px;right:52px;top:106px;display:grid;gap:5px">${rows}</div>`;
+  return col(`<div class="el" style="font-size:${f.sm}px;max-width:100%">${badge(c)}<b>to ${esc(c.h)}</b></div>
+   <div class="stp" style="font-size:${f.lg}px;line-height:1.1;margin-top:3px">${stopHtml(c.s)}</div>
+   <div class="g" style="font-size:${f.xs}px;margin:2px 0 4px">Walk ${c.w} min · ${c.m} m${st.hr?` · +${st.hr}`:''}</div>
+   <div style="width:100%;display:grid;gap:${M.w<160?1:4}px">${rows}</div>`,'4px 8px')}}}
+
+function busIcon(s){return`<svg width="${s}" height="${s*1.15}" viewBox="0 0 38 44" style="flex:none"><rect x="2" y="2" width="34" height="34" rx="7" fill="${C('#AA0000')}"/><rect x="7" y="8" width="24" height="13" rx="2" fill="var(--wbg)"/><circle cx="11" cy="29" r="3" fill="var(--wbg)"/><circle cx="27" cy="29" r="3" fill="var(--wbg)"/><rect x="6" y="36" width="6" height="6" rx="2" fill="var(--wfg)"/><rect x="26" y="36" width="6" height="6" rx="2" fill="var(--wfg)"/></svg>`}
+function msgScreen(head,sub){const f=M.f;
+ if(M.round)return`<div class="c" style="top:10px;font-size:15px;font-weight:700">${fmt(nowMin())}</div><div style="position:absolute;left:111px;top:36px">${busIcon(38)}</div><div class="c" style="top:100px;left:36px;right:36px;font-size:20px;font-weight:700;white-space:normal">${head}</div><div class="c g" style="top:162px;left:36px;right:36px;font-size:15px;white-space:normal">${sub}</div>`+ah('select','›');
+ return col(`${statusBar()}<div style="margin-top:6px">${busIcon(M.w<160?26:34)}</div><div style="font-size:${f.lg}px;font-weight:700;margin-top:4px;padding-right:18px">${head}</div><div class="g" style="font-size:${f.sm}px;margin-top:4px;padding-right:18px">${sub}</div>`)+ah('select','›')}
+function cardScreen(c,d,now){const f=M.f,sc=c.sc?clockIco(M.round?13:f.xs):'';
+ const dots=st.cards.length>1?`<div class="dots" style="right:${M.round?12:3}px">${st.cards.map((_,i)=>`<i class="${i===st.idx?'on':''}"></i>`).join('')}</div>`:'';
+ const pill=`<span class="pill" style="background:${esc(C(c.c))};color:${pillFg(c.c)};font-size:${f.pill}px;line-height:${f.pill+7}px;min-width:${f.pill*2}px">${esc(c.r)}</span>`;
+ if(!d.length)return(M.round?`<div class="c" style="top:6px;font-size:15px;font-weight:700">${fmt(now)}</div><div class="c" style="top:30px">${pill}</div><div class="c" style="top:110px;font-size:18px;font-weight:700">Updating…</div>`:col(`${statusBar()}${pill}<div style="margin:auto;font-size:${f.md}px;font-weight:700">Updating…</div>`))+dots;
+ const l=d[0].t-now-c.w-st.hr,lc=leaveColor(l),hrTag=st.hr?` <span style="color:${C('var(--wacc)')};font-weight:700">+${st.hr}</span>`:'';
+ const big=l<=0?`<span style="font-size:${Math.round(f.big*.8)}px">Go now</span>`:`${l}<small style="font-size:${f.md}px;margin-left:2px">min</small>`;
+ const then=d.length>1?`then ${d.slice(1,3).map(x=>fmt(x.t)).join(' · ')}`:'';
+ if(M.round)return`<div class="c" style="top:6px;font-size:15px;font-weight:700">${fmt(now)}</div>
+  <div class="c" style="top:30px;display:flex;justify-content:center">${pill}</div><div class="c" style="top:61px;left:34px;right:34px;font-size:17px;font-weight:700">${sc}to ${esc(c.h)}</div>
+  <div class="c" style="top:84px;font-size:14px">${l<=0?'&nbsp;':'Leave in'}${st.hr?` <span style="color:${C('var(--wacc)')};font-weight:700">+${st.hr} headroom</span>`:''}</div>
+  <div class="c" style="top:98px;font-size:${f.big}px;line-height:52px;font-weight:700;color:${lc}">${big}</div>
+  <div class="stp" style="position:absolute;left:34px;right:34px;top:152px;font-size:20px;line-height:21px">${stopHtml(c.s)}</div>
+  <div class="c" style="top:198px;left:36px;right:36px;font-size:15px"><b>${fmt(d[0].t)}</b>${d[0].rt?'':'*'} · ${c.w} min walk</div>
+  ${then?`<div class="c g" style="top:218px;left:62px;right:62px;font-size:13px">${then}</div>`:''}`+dots;
+ return col(`${statusBar()}
+  <div class="el" style="display:flex;align-items:center;gap:4px;max-width:100%;margin-top:1px">${pill}<b class="el" style="font-size:${f.md}px">${sc}to ${esc(c.h)}</b></div>
+  <div style="font-size:${f.xs}px;margin-top:2px">${l<=0?'&nbsp;':'Leave in'}${hrTag}</div>
+  <div style="font-size:${f.big}px;line-height:1;font-weight:700;color:${lc}">${big}</div>
+  <div class="stp" style="font-size:${f.lg}px;line-height:1.08;margin-top:${M.w<160?2:5}px">${stopHtml(c.s)}</div>
+  <div style="font-size:${f.sm}px;margin-top:${M.w<160?1:5}px"><b>${fmt(d[0].t)}</b>${d[0].rt?'':'*'} · ${c.w} min walk</div>
+  ${then?`<div class="g" style="font-size:${f.xs}px">${then}</div>`:''}`,'3px 10px')+dots}
+const CardsWin={
+ render(){const now=nowMin();
+  if(st.mode==='loading')return M.round?`<div class="c" style="top:120px;font-size:20px;font-weight:700">Finding buses…</div>`:col(`${statusBar()}<div style="margin:auto;font-size:${M.f.lg}px;font-weight:700">Finding buses…</div>`);
+  if(st.mode==='nostops')return msgScreen(`No Muni stops within ${st.range} min walk`,'Select to widen range');
+  if(st.mode==='prompt')return msgScreen('No favorites nearby right now','Select to pick a nearby route');
+  const c=st.cards[st.idx];return c?cardScreen(c,live(c),now):''},
+ up(){if(st.mode==='cards'&&st.idx>0){st.idx--;watch.render()}},
+ down(){if(st.mode==='cards'&&st.idx<st.cards.length-1){st.idx++;watch.render()}},
+ select(){if(st.mode==='cards'){const c=st.cards[st.idx];c&&watch.push(DetailWin(c.k))}else if(st.mode==='prompt')watch.push(RoutesWin(true));else if(st.mode==='nostops')watch.push(RangeWin())},
+ back(){toast('Back here exits the app')}};
+const watch={stack:[CardsWin],
+ top(){return this.stack[this.stack.length-1]},
+ render(){const v=view();if(!v)return;
+  const dk=sun.isDark(st.th.m,st.th.sr,st.th.ss,nowMin());
+  if(dk!==st.dark&&st.th.m==='a'&&st.th.sr)logLine('watch (local)','theme → '+(dk?'dark':'light'),dk?'after sunset '+fmt(st.th.ss):'after sunrise '+fmt(st.th.sr),'w');
+  st.dark=dk;$('#screen').classList.toggle('dark',dk);v.innerHTML=this.top().render()},
+ push(w){this.stack.push(w);w.onPush&&w.onPush();this.render()},
+ pop(){if(this.stack.length>1)this.stack.pop();this.render()},
+ press(b){const w=this.top();if(b==='back'){w.back?w.back():this.pop();return}if(b==='long'){if(w===CardsWin)this.push(MainMenu());return}w[b]&&w[b]()},
+ send(m){send('watch',m)},
+ request(force){const t=Date.now();if(!force&&t-st.lastReq<3000)return;st.lastReq=t;this.send({type:'GET_NEARBY'})},
+ onMessage(m){
+  if(m.type==='NEARBY'){const cur=st.cards[st.idx]?.k;st.mode=m.mode;st.cards=m.cards||[];st.range=m.range;st.hr=m.hr||0;st.nfav=m.nfav;if(m.th)st.th=m.th;
+   const i=st.cards.findIndex(c=>c.k===cur);st.idx=i>=0?i:0;if(m.mode==='prompt')st.routes=m.routes}
+  if(m.type==='ROUTES')st.routes=m.items;
+  this.render();this.checkGo()},
+ checkGo(){if(st.mode!=='cards')return;const c=st.cards[0];if(!c)return;const d=live(c)[0];const go=d&&d.t-nowMin()-c.w-st.hr<=0?c.k+d.t:null;
+  if(go&&go!==st.lastGo){const el=$('#case');if(el){el.classList.remove('vibe');void el.offsetWidth;el.classList.add('vibe')}logLine('watch (local)','vibes_short_pulse()','Go now for '+c.r+' to '+c.h,'w')}st.lastGo=go}};
+
+/* ================= sim harness: watch hardware ================= */
+const rig=$('#rig'),bench=$('#bench');
+function buildModels(){$('#models').innerHTML=Object.entries(MODELS).map(([k,m])=>`<button data-model="${k}" aria-pressed="${k===MK}">${esc(m.name.replace('Pebble ',''))}<small>${m.plat}</small></button>`).join('')}
+$('#models').addEventListener('click',e=>{const b=e.target.closest('[data-model]');if(!b||b.dataset.model===MK)return;MK=b.dataset.model;M=MODELS[MK];store.set('model',MK);
+ watch.stack=[CardsWin];buildModels();buildWatch();renderPhone();logLine('watch','connected',`${M.name} (${M.plat}, ${M.w}×${M.h})`,'w');watch.request(true)});
+function buildWatch(){
+ rig.innerHTML=`<div class="strap t"></div><div class="strap b"></div><div class="case ${M.cls}" id="case"><div class="screen${M.touch?' touch':''}${M.color?'':' bw'}" id="screen" style="width:${M.w}px;height:${M.h}px;border-radius:${M.round?'50%':'3px'}"><div class="v" id="view"></div><div class="toast" id="toast"></div></div></div>`+
+  ['back','up','select','down'].map(b=>`<button class="btn" data-b="${b}" aria-label="${b[0].toUpperCase()+b.slice(1)} button${b==='select'?' (hold for menu)':''}"></button>`).join('');
+ $('#whint').innerHTML=`Back on the left; Up, Select, Down on the right; hold Select for the menu.${M.touch?' On the screen: swipe up or down, tap, long-press, swipe right to go back.':' The Pebble 2 Duo has no touchscreen: buttons only.'} Keys: <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd> (hold) <kbd>Esc</kbd>.`;
+ layoutWatch();watch.render()}
+function layoutWatch(){const avail=bench.clientWidth-24-64,[bx,by]=M.bez;const k=Math.max(.8,Math.min(M.disp,avail-2*bx)/M.w);
+ const cw=M.w*k+2*bx,ch=M.h*k+2*by,cs=$('#case'),sc=$('#screen');if(!cs)return;
+ cs.style.width=cw+'px';cs.style.height=ch+'px';sc.style.left=bx+'px';sc.style.top=by+'px';sc.style.transform=`scale(${k})`;
+ document.querySelectorAll('.strap').forEach(s=>s.style.width=(M.round?cw*.46:cw*.7)+'px');
+ document.querySelectorAll('.btn').forEach(b=>{const n=b.dataset.b;
+  if(M.round){const R2=cw/2,a={back:300,up:60,select:90,down:120}[n]*Math.PI/180;b.style.left=(26+R2+(R2+2)*Math.sin(a)-6)+'px';b.style.top=(R2-(R2+2)*Math.cos(a)-17)+'px';b.style.transform=`rotate(${a*180/Math.PI-90}deg)`}
+  else{const fy={back:.3,up:.27,select:.5,down:.73}[n];b.style.left=(n==='back'?26-9:26+cw-3)+'px';b.style.top=(ch*fy-17)+'px';b.style.transform='none'}})}
+const ro=new ResizeObserver(()=>layoutWatch());ro.observe(bench);
+// buttons and touch, delegated so they survive model changes
+{let t,fired,btn=null,x0,y0,lt,sFired,onScreen=false;
+ rig.addEventListener('pointerdown',e=>{const b=e.target.closest('.btn');
+  if(b){e.preventDefault();btn=b;fired=false;if(b.dataset.b==='select')t=setTimeout(()=>{fired=true;watch.press('long')},500);return}
+  if(e.target.closest('.screen')&&M.touch){onScreen=true;x0=e.clientX;y0=e.clientY;sFired=false;rig.setPointerCapture(e.pointerId);lt=setTimeout(()=>{sFired=true;watch.press('long')},550);bench.focus({preventScroll:true})}});
+ rig.addEventListener('pointermove',e=>{if(onScreen&&Math.hypot(e.clientX-x0,e.clientY-y0)>12)clearTimeout(lt)});
+ rig.addEventListener('pointerup',e=>{
+  if(btn){clearTimeout(t);if(!fired)watch.press(btn.dataset.b);btn=null;return}
+  if(!onScreen)return;onScreen=false;clearTimeout(lt);if(sFired)return;const dx=e.clientX-x0,dy=e.clientY-y0;
+  if(Math.abs(dy)>28&&Math.abs(dy)>Math.abs(dx))watch.press(dy<0?'down':'up');
+  else if(dx>40&&Math.abs(dx)>Math.abs(dy))watch.press('back');
+  else if(Math.hypot(dx,dy)<12)watch.press('select')});
+ rig.addEventListener('pointerleave',()=>{if(btn){clearTimeout(t);btn=null}});
+ rig.addEventListener('keydown',e=>{const b=e.target.closest('.btn');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();watch.press(b.dataset.b)}})}
+{let kt,kf,down=false;
+ bench.addEventListener('keydown',e=>{if(e.target.closest('.btn,.models'))return;
+  if(e.key==='ArrowUp'){e.preventDefault();watch.press('up')}
+  else if(e.key==='ArrowDown'){e.preventDefault();watch.press('down')}
+  else if(e.key==='Escape'||e.key==='Backspace'||e.key==='ArrowLeft'){e.preventDefault();watch.press('back')}
+  else if(e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();if(down)return;down=true;kf=false;kt=setTimeout(()=>{kf=true;watch.press('long')},500)}});
+ bench.addEventListener('keyup',e=>{if(e.key==='Enter'||e.key==='ArrowRight'){clearTimeout(kt);if(down&&!kf)watch.press('select');down=false}})}
+
+/* ================= sim harness: GPS ================= */
+let spots=store.get('spots',SAMPLE_PLACES);
+const gmap=$('#gmap'),gmsg=$('#gmsg');
+const same=(a,b)=>Math.abs(a.lat-b.lat)<1e-6&&Math.abs(a.lon-b.lon)<1e-6;
+phone.label=store.get('gpsLabel',null);
+function drawGps(){gmap.innerHTML=mapInner()+spots.map(s=>{const p=xy(s);return`<text x="${p.x}" y="${-p.y-200}" text-anchor="middle" font-size="210" font-family="Barlow" font-weight="600" fill="currentColor" fill-opacity=".7">${esc(s.n)}</text>`}).join('');
+ const here=spots.find(s=>same(s,phone.loc)),ns=nearestStop();
+ $('#gcoord').textContent=`${here?here.n+' · ':phone.label?phone.label+' · ':''}${phone.loc.lat.toFixed(5)}, ${phone.loc.lon.toFixed(5)} · nearest stop ${ns.s.n} (${ns.min} min)`;
+ $('#gsaved').innerHTML=spots.map((s,i)=>`<span class="sv" aria-current="${same(s,phone.loc)}"><button type="button" data-go="${i}">${esc(s.n)}</button><button type="button" data-del="${i}" aria-label="Delete ${esc(s.n)}">✕</button></span>`).join('')}
+function moveTo(loc,label){phone.loc={lat:+loc.lat.toFixed(6),lon:+loc.lon.toFixed(6)};phone.label=label||null;store.set('gps',phone.loc);store.set('gpsLabel',phone.label);phone.now=null;drawGps();renderPhone();st.mode='loading';watch.render();phone.pushNearby()}
+gmap.addEventListener('click',e=>{const pt=gmap.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(gmap.getScreenCTM().inverse());moveTo(unxy(p.x,-p.y));gmsg.className='gmsg';gmsg.textContent='Dropped a pin.'});
+$('#gform').addEventListener('submit',async e=>{e.preventDefault();const q=$('#gq').value.trim();if(!q)return;
+ gmsg.className='gmsg';gmsg.textContent='Looking up…';const btn=e.submitter;if(btn)btn.disabled=true;
+ try{const r=await geocode(q);moveTo(r,r.label);gmsg.textContent=`Found ${r.label||'that spot'} (${r.src}).`;$('#gq').value='';if(r.label&&!$('#gname').value)$('#gname').placeholder='Name this spot, e.g. '+r.label.slice(0,24)}
+ catch(err){gmsg.className='gmsg err';gmsg.textContent=err.message}
+ finally{if(btn)btn.disabled=false}});
+$('#sform').addEventListener('submit',e=>{e.preventDefault();const n=$('#gname').value.trim()||phone.label;if(!n){gmsg.className='gmsg err';gmsg.textContent='Type a name first.';return}
+ spots=spots.filter(s=>!same(s,phone.loc));spots.push({n:n.slice(0,30),...phone.loc});store.set('spots',spots);$('#gname').value='';drawGps()});
+$('#gsaved').addEventListener('click',e=>{const g=e.target.closest('[data-go]'),d=e.target.closest('[data-del]');
+ if(g)moveTo(spots[+g.dataset.go]);if(d){spots.splice(+d.dataset.del,1);store.set('spots',spots);drawGps()}});
+
+/* ================= sim harness: clock ================= */
+let lastMin=nowMin(),lastPoll=nowMin();
+function showClock(){const d=new Date(simNow());$('#simClock').textContent=DAYS[d.getDay()]+' '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+function tick(force){const n=nowMin();showClock();
+ if(n!==lastMin||force){lastMin=n;
+  const sig=[...phone.act().keys].sort().join();
+  if(sig!==phone.sig){logLine('phone (local)','schedule changed','active: '+(sig||'none'),'w');phone.pushNearby();drawGps()}
+  watch.render();watch.checkGo();if(ui.tab==='now')renderPhone();else{const s=papp.querySelector('.sb span');if(s)s.textContent=fmt(n)}
+  if(st.mode==='cards'&&st.cards.some(c=>!live(c).length))watch.request();
+  else if(n-lastPoll>=5){lastPoll=n;watch.request()}}}
+function setSim(target){simOffset=target-Date.now();lastPoll=nowMin();tick(true);phone.pushNearby()}
+document.querySelectorAll('[data-skip]').forEach(b=>b.addEventListener('click',()=>{const m=+b.dataset.skip;m?setSim(simNow()+m*60000):setSim(Date.now())}));
+document.querySelectorAll('[data-jump]').forEach(b=>b.addEventListener('click',()=>{const[kind,h,m]=b.dataset.jump.split(',');const d=new Date(simNow());
+ for(let i=0;i<8;i++){const wd=d.getDay();if(kind==='wk'?wd>=1&&wd<=5:wd===6)break;d.setDate(d.getDate()+1)}
+ d.setHours(+h,+m,0,0);setSim(d.getTime())}));
+$('#tform').addEventListener('submit',e=>{e.preventDefault();const v=$('#tq').value;if(v)setSim(new Date(v).getTime())});
+setInterval(tick,1000);
+
+buildModels();buildWatch();drawGps();renderPhone();showClock();watch.request(true);
+}
+</script>
+</body>
+</html>
