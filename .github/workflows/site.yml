@@ -19,6 +19,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      TZ: America/Los_Angeles     # the index's "built" date is a local date (decision 14)
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
