@@ -139,7 +139,7 @@ static uint16_t prv_rows(MenuLayer *ml, uint16_t section, void *ctx) {
 
 static int16_t prv_row_h(MenuLayer *ml, MenuIndex *idx, void *ctx) {
 #ifdef PBL_ROUND
-  return menu_layer_is_index_selected(ml, idx) ? 58 : 42;
+  return menu_layer_is_index_selected(ml, idx) ? RND(58) : (g_small ? 32 : 42);
 #else
   return g_small ? 36 : 46;
 #endif
@@ -154,9 +154,9 @@ static void prv_draw_row(GContext *ctx, const Layer *cell, MenuIndex *idx, void 
   prv_item(m->kind, idx->row, t, s, sizeof(t), &badge);
   GColor fg = hl ? ui_hl_fg() : ui_fg(), sub = hl ? ui_hl_fg() : ui_mute();
 #ifdef PBL_ROUND
-  GFont tf = fonts_get_system_font(hl ? FONT_KEY_GOTHIC_24_BOLD : FONT_KEY_GOTHIC_18_BOLD);
+  GFont tf = g_small ? (hl ? F.lg_b : F.sm_b) : fonts_get_system_font(hl ? FONT_KEY_GOTHIC_24_BOLD : FONT_KEY_GOTHIC_18_BOLD);
   GTextAlignment al = GTextAlignmentCenter;
-  int inset = 36;
+  int inset = RND(36);
 #else
   GFont tf = F.md_b;
   GTextAlignment al = GTextAlignmentLeft;
@@ -194,7 +194,7 @@ static void prv_draw_title(Layer *l, GContext *ctx) {
   graphics_context_set_fill_color(ctx, ui_bg());
   graphics_fill_rect(ctx, b, 0, GCornerNone);
 #ifdef PBL_ROUND
-  ui_text(ctx, prv_title(m->kind), F.xs_b, GRect(0, 10, b.size.w, 20), GTextAlignmentCenter, ui_mute());
+  ui_text(ctx, prv_title(m->kind), F.xs_b, GRect(0, RND(10), b.size.w, 20), GTextAlignmentCenter, ui_mute());
 #else
   ui_text(ctx, prv_title(m->kind), F.xs_b, GRect(0, 1, b.size.w, b.size.h), GTextAlignmentCenter, ui_fg());
   graphics_context_set_stroke_color(ctx, ui_fg());
@@ -228,7 +228,7 @@ static void prv_load(Window *w) {
   MenuWin *m = window_get_user_data(w);
   Layer *root = window_get_root_layer(w);
   GRect b = layer_get_bounds(root);
-  int th = PBL_IF_ROUND_ELSE(34, ui_text_h(F.xs_b) + 4);
+  int th = PBL_IF_ROUND_ELSE(RND(34), ui_text_h(F.xs_b) + 4);
   GRect mf = PBL_IF_ROUND_ELSE(b, GRect(0, th, b.size.w, b.size.h - th));
   m->menu = menu_layer_create(mf);
   menu_layer_set_callbacks(m->menu, m, (MenuLayerCallbacks) {

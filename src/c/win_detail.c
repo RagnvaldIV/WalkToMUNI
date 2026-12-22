@@ -35,8 +35,8 @@ static void prv_draw(Layer *layer, GContext *ctx) {
   // header: small pill + "to headsign"
   char head[48];
   snprintf(head, sizeof(head), "to %s", c->headsign);
-  int y = PBL_IF_ROUND_ELSE(30, 3), bh = ui_text_h(F.badge), hh = ui_text_h(F.sm_b);
-  int pw = ui_pill_w(c->route, F.badge, 0), maxw = PBL_IF_ROUND_ELSE(150, w - 16) - pw - 5;   // round: fit the chord
+  int y = PBL_IF_ROUND_ELSE(RND(30), 3), bh = ui_text_h(F.badge), hh = ui_text_h(F.sm_b);
+  int pw = ui_pill_w(c->route, F.badge, 0), maxw = PBL_IF_ROUND_ELSE(RND(150), w - 16) - pw - 5;   // round: fit the chord
   int tw = ui_text_w(head, F.sm_b);
   if (tw > maxw) tw = maxw;
   int x = cx - (pw + 5 + tw) / 2;
@@ -47,7 +47,7 @@ static void prv_draw(Layer *layer, GContext *ctx) {
   // stop, two lines
   char stop[72];
   ui_stop_lines(c->stop, stop, sizeof(stop));
-  int inset = PBL_IF_ROUND_ELSE(36, 4);
+  int inset = PBL_IF_ROUND_ELSE(RND(36), 4);
   GRect sb = GRect(inset, y - 3, w - 2 * inset, 2 * ui_text_h(F.lg_b) + 2);
   GSize ss = graphics_text_layout_get_content_size(stop, F.lg_b, sb, GTextOverflowModeTrailingEllipsis,
                                                    GTextAlignmentCenter);
@@ -67,7 +67,7 @@ static void prv_draw(Layer *layer, GContext *ctx) {
     ui_text(ctx, "No catchable buses", F.sm_b, GRect(0, y + 10, w, 30), GTextAlignmentCenter, ui_fg());
     return;
   }
-  int rl = PBL_IF_ROUND_ELSE(50, 8), rr = w - PBL_IF_ROUND_ELSE(50, 8), rh = ui_text_h(F.lg_b) - (g_small ? 2 : 3);
+  int rl = PBL_IF_ROUND_ELSE(RND(50), 8), rr = w - PBL_IF_ROUND_ELSE(RND(50), 8), rh = ui_text_h(F.lg_b) - (g_small ? 2 : 3);
   for (int j = 0; j < c->ndeps && j < n; j++) {
     char t[8], in[16];
     ui_fmt_time(c->dep[j], t, sizeof(t));

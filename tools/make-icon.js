@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Draws the app icon: a rounded single-stroke "M" inside a stopwatch outline. One geometry, three outputs:
+// Draws the app icon: a 'spaghetti' M (one continuous round-ended stroke with two round arches) inside a
+// stopwatch outline. Drawn from scratch in the spirit of Muni's 1970s lettering, not traced from SFMTA's logo. One geometry, three outputs:
 //   resources/images/menu_icon.png   25×25, black on transparent, hard edges (the watch's app menu)
 //   site/icon.svg                    for the web page and README
 //   site/icon-144.png                144×144 (app stores, link previews)
@@ -15,7 +16,14 @@ const RING = { cx: 50, cy: 57, r: 37, w: 8 };                       // stopwatch
 const CROWN = { x: 40, y: 4, w: 20, h: 9, rx: 3 };                  // top button
 const STEM = { x: 46, y: 12, w: 8, h: 8 };
 const LUG = { a: [79, 24], b: [86, 17], w: 8 };                     // side button at 45°
-const M = { pts: [[35, 72], [35, 44], [50, 61], [65, 44], [65, 72]], w: 9.5 };   // round caps and joins
+// The M: up the left stem, over an arch, down the middle and back up, over the second arch, down.
+const M_X = [31, 50, 69], M_TOP = 52, M_BOT = 73, M_R = 9.5;
+function arch(cx) {
+  const out = [];
+  for (let i = 0; i <= 16; i++) { const t = Math.PI * (1 - i / 16); out.push([cx + M_R * Math.cos(t), M_TOP - M_R * Math.sin(t)]); }
+  return out;
+}
+const M = { w: 9, pts: [[M_X[0], M_BOT], ...arch(M_X[0] + M_R), [M_X[1], M_BOT], [M_X[1], M_TOP], ...arch(M_X[1] + M_R), [M_X[2], M_BOT]] };
 
 function distSeg(px, py, a, b) {
   const dx = b[0] - a[0], dy = b[1] - a[1];
@@ -79,12 +87,12 @@ function png(size, cov, rgb, hard) {
 }
 
 function svg(ink) {
-  const pts = M.pts.map(p => p.join(',')).join(' ');
+  const d = `M${M_X[0]} ${M_BOT}V${M_TOP}a${M_R} ${M_R} 0 0 1 ${2 * M_R} 0V${M_BOT}V${M_TOP}a${M_R} ${M_R} 0 0 1 ${2 * M_R} 0V${M_BOT}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="WalkToMUNI">
   <g fill="none" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round">
     <circle cx="${RING.cx}" cy="${RING.cy}" r="${RING.r}" stroke-width="${RING.w}"/>
     <line x1="${LUG.a[0]}" y1="${LUG.a[1]}" x2="${LUG.b[0]}" y2="${LUG.b[1]}" stroke-width="${LUG.w}"/>
-    <polyline points="${pts}" stroke-width="${M.w}"/>
+    <path d="${d}" stroke-width="${M.w}"/>
   </g>
   <rect x="${CROWN.x}" y="${CROWN.y}" width="${CROWN.w}" height="${CROWN.h}" rx="${CROWN.rx}" fill="${ink}"/>
   <rect x="${STEM.x}" y="${STEM.y}" width="${STEM.w}" height="${STEM.h}" fill="${ink}"/>

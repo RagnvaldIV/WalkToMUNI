@@ -10,7 +10,7 @@
     "uuid": "24e4af89-2ed9-4ea7-9726-64b82885677e",
     "sdkVersion": "3",
     "enableMultiJS": true,
-    "targetPlatforms": ["flint", "emery", "gabbro"],
+    "targetPlatforms": ["basalt", "chalk", "diorite", "flint", "emery", "gabbro"],
     "capabilities": ["location", "configurable"],
     "usesPermissions": [
       {

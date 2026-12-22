@@ -12,7 +12,7 @@ static int s_idx;
 static char s_key[12];
 
 // Vertical fine-tuning: system fonts draw below the top of their box by a font-dependent amount.
-#define BIG_PULL PBL_IF_ROUND_ELSE(10, g_small ? 8 : 10)
+#define BIG_PULL PBL_IF_ROUND_ELSE(RND(10), g_small ? 8 : 10)
 
 static void prv_centered_pair(GContext *ctx, int cx, int y, const char *a, GFont fa, GColor ca,
                               const char *b, GFont fb, GColor cb, int max_w) {
@@ -32,7 +32,7 @@ static void prv_draw_card(GContext *ctx, GRect b, Card *c, time_t now) {
 
   // Measure every row first, then share the spare height out as gaps (same code on all three models).
   int ph = ui_text_h(F.pill), hh = ui_text_h(F.md_b), bh = ui_text_h(F.big), sh = ui_text_h(F.sm);
-  int inset = PBL_IF_ROUND_ELSE(30, 4);
+  int inset = PBL_IF_ROUND_ELSE(RND(30), 4);
   GRect sb = GRect(inset, 0, w - 2 * inset, 2 * ui_text_h(F.lg_b) + 2);
   int stop_h = graphics_text_layout_get_content_size(stop, F.lg_b, sb, GTextOverflowModeTrailingEllipsis,
                                                      GTextAlignmentCenter).h;
@@ -47,11 +47,11 @@ static void prv_draw_card(GContext *ctx, GRect b, Card *c, time_t now) {
     sh - 2,
     c->ndeps > 1 ? ui_text_h(F.xs) : 0,
   };
-  int top = PBL_IF_ROUND_ELSE(4, 0), bottom = PBL_IF_ROUND_ELSE(14, 2), total = 0;
+  int top = PBL_IF_ROUND_ELSE(RND(4), 0), bottom = PBL_IF_ROUND_ELSE(RND(14), 2), total = 0;
   for (int i = 0; i < R_N; i++) total += h[i];
   int gap = (b.size.h - top - bottom - total) / (R_N - 1);
   if (gap < 0) gap = 0;
-  if (gap > PBL_IF_ROUND_ELSE(5, 7)) gap = PBL_IF_ROUND_ELSE(5, 7);
+  if (gap > PBL_IF_ROUND_ELSE(RND(5), 7)) gap = PBL_IF_ROUND_ELSE(RND(5), 7);
   int y = top + (b.size.h - top - bottom - total - gap * (R_N - 1)) / 2;
   if (y < top) y = top;
 
@@ -64,7 +64,7 @@ static void prv_draw_card(GContext *ctx, GRect b, Card *c, time_t now) {
   int pw = ui_pill_w(c->route, F.pill, pmin), icon = c->sched ? (g_small ? 11 : 13) : 0;
 #ifdef PBL_ROUND
   ui_pill(ctx, c->route, F.pill, cx - pw / 2, y, pmin, c->colour, c->text);
-  int hy = y + ph + 2, tw = ui_text_w(head, F.md_b), maxw = w - 68 - icon;
+  int hy = y + ph + 2, tw = ui_text_w(head, F.md_b), maxw = w - RND(68) - icon;
   if (tw > maxw) tw = maxw;
   int hx = cx - (tw + icon) / 2;
   if (icon) ui_clock_icon(ctx, GPoint(hx + 5, hy + hh / 2 + 2), 5, ui_fg());
@@ -132,7 +132,7 @@ static void prv_draw_card(GContext *ctx, GRect b, Card *c, time_t now) {
       strcat(then, t2);
       if (!c->live[i]) strcat(then, "*");
     }
-    int ti = PBL_IF_ROUND_ELSE(56, 4);
+    int ti = PBL_IF_ROUND_ELSE(RND(56), 4);
     ui_text(ctx, then, F.xs, GRect(ti, y - 3, w - 2 * ti, ui_text_h(F.xs)), GTextAlignmentCenter, ui_mute());
   }
 }
@@ -140,11 +140,14 @@ static void prv_draw_card(GContext *ctx, GRect b, Card *c, time_t now) {
 static void prv_draw_msg(GContext *ctx, GRect b, const char *head, const char *sub, bool hint) {
   int w = b.size.w;
 #ifdef PBL_ROUND
-  ui_status_clock(ctx, b, 8);
-  ui_bus_icon(ctx, GPoint(w / 2 - 19, 38), 38);
-  GRect hb = GRect(40, 92, w - 80 - 8, 2 * ui_text_h(F.msg));   // clear of the Select hint at the right
+  ui_status_clock(ctx, b, RND(8));
+  ui_bus_icon(ctx, GPoint(w / 2 - RND(19), RND(38)), RND(38));
+  GRect hb = GRect(RND(40), RND(92), w - RND(88), 3 * ui_text_h(F.msg));   // clear of the Select hint at the right
+  GSize hs = graphics_text_layout_get_content_size(head, F.msg, hb, GTextOverflowModeWordWrap, GTextAlignmentCenter);
   ui_text(ctx, head, F.msg, hb, GTextAlignmentCenter, ui_fg());
-  ui_text(ctx, sub, F.sm, GRect(40, 160, w - 80 - 10, 2 * ui_text_h(F.sm)), GTextAlignmentCenter, ui_mute());
+  int sy = hb.origin.y + hs.h + 4;
+  if (sy < RND(160)) sy = RND(160);
+  ui_text(ctx, sub, F.sm, GRect(RND(40), sy, w - RND(90), 2 * ui_text_h(F.sm)), GTextAlignmentCenter, ui_mute());
 #else
   ui_status_clock(ctx, b, 0);
   int size = g_small ? 26 : 34, y = ui_text_h(F.clock) + 6;
@@ -168,7 +171,7 @@ static void prv_draw(Layer *layer, GContext *ctx) {
   if (S.error[0]) {
     prv_draw_msg(ctx, b, S.error, "Select to try again", true);
   } else if (S.mode == MODE_LOADING) {
-    ui_status_clock(ctx, b, PBL_IF_ROUND_ELSE(8, 0));
+    ui_status_clock(ctx, b, PBL_IF_ROUND_ELSE(RND(8), 0));
     ui_text(ctx, "Finding buses…", F.msg, GRect(10, b.size.h / 2 - ui_text_h(F.msg) / 2 - 4, b.size.w - 20,
             ui_text_h(F.msg)), GTextAlignmentCenter, ui_fg());
   } else if (S.mode == MODE_NOSTOPS) {

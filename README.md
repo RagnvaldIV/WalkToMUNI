@@ -15,7 +15,10 @@ Favorites can be **always on** or **on a schedule**, for example the inbound dir
 mornings and the outbound direction on weekday evenings. If none of your favorites stops nearby, the
 watch offers the routes that do.
 
-Works on the **Pebble 2 Duo**, **Pebble Time 2** and **Pebble Round 2**.
+Works on the **Pebble Round 2**, **Pebble Time 2** and **Pebble 2 Duo**, and on the older **Pebble Time**,
+**Pebble Time Steel**, **Pebble Time Round** and **Pebble 2** (SE and HR). Not on the original 2013 Pebble or
+Pebble Steel: the app doesn't fit in their memory. It runs inside the Pebble phone app on Android and on
+iPhone (so far tested on Android only).
 
 Download: **<https://ragnvaldiv.github.io/WalkToMUNI/>**
 
@@ -54,6 +57,8 @@ installs it on the watch.
 
 - On Android, if the Pebble app isn't offered when you open the file, install Rebble's
   [Sideload Helper](https://help.rebble.io/sideloading) and open the file again.
+- On iPhone (not tested yet): open the downloaded file from the Files app and look for the Pebble app
+  under Share. If it isn't offered, use the developer install below.
 - If your phone won't hand the file to the Pebble app at all, use the developer install below.
 
 **The developer install** (always works; needs a computer with the Pebble SDK, see
@@ -174,7 +179,8 @@ browser prototype of the whole app (phone, watch, GPS and clock simulated) is in
 ```sh
 node --test test/*.test.js           # phone-side logic, no SDK needed
 pebble build                         # → build/<folder name>.pbw
-pebble install --emulator gabbro     # Round 2; emery = Time 2, flint = 2 Duo
+pebble install --emulator gabbro     # Round 2; emery = Time 2, flint = 2 Duo, basalt = Time,
+                                     # chalk = Time Round, diorite = Pebble 2
 pebble emu-set-location 37.7614 -122.4283     # put the emulator's GPS somewhere in SF
 pebble logs --emulator gabbro
 ```

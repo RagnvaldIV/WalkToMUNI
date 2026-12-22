@@ -62,13 +62,17 @@ unless a decision below says otherwise. Its script is split into sections named 
   Untested: the page on a real phone; whether a 204 KB `localStorage` item fits; whether the Pebble app
   opens a downloaded .pbw (README offers Developer Connection as the fallback).
 - Name: WalkToMUNI (renamed from "Muni Times" on 2026-12-21; same UUID, so it installs over the old
-  one). Icon: a rounded "M" in a stopwatch, drawn by `tools/make-icon.js` (an original letterform, not
-  SFMTA's worm logo, which is their trademark).
+  one). Icon: a "spaghetti" m (one continuous round-ended stroke with two arches) in a stopwatch, drawn
+  by `tools/make-icon.js`; drawn from scratch in the style of Muni's lettering, not traced from SFMTA's
+  worm logo (their trademark). The Pebble phone app shows the default icon for sideloaded apps; it takes
+  icons from an app store listing, so the custom icon shows there only after the app is published.
+  The watch's own launcher shows it.
 - Public repo rules: no 511 key anywhere (the app takes it only from the settings page; there is no
   secrets file in `src/`), `dev.js` keeps `SEED_FAVS: []` and `DEMO: false`, and no screenshots or
   examples near the owner's home; use Church St & 18th St (37.76137, -122.42830) for examples.
 - Not done: milestone 6.
-- The owner has a physical watch and a 511 API token. Ask which watch model if it matters for a test.
+- The owner has a Pebble Round 2 (`gabbro`) and a 511 API token. Friends with other models, some on
+  iPhone, want to use it. Opening the downloaded .pbw on the owner's phone offered to install it (2026-12-21).
 
 ## Decisions (keep these unless the owner changes them)
 
@@ -90,8 +94,12 @@ unless a decision below says otherwise. Its script is split into sections named 
 8. **Theme**: light, dark, or auto (default). Auto is dark from sunset to sunrise at the phone's location.
    The phone sends today's sunrise and sunset; the watch flips by itself on its minute tick.
 9. **Watch models**: Pebble 2 Duo (`flint`, 144×168, black & white, no touch), Pebble Time 2 (`emery`,
-   200×228, 64 colours, touch), Pebble Round 2 (`gabbro`, 260×260 round, 64 colours, touch).
-   One build targets all three. Buttons are the main input everywhere; touch is optional extra.
+   200×228, 64 colours, touch), Pebble Round 2 (`gabbro`, 260×260 round, 64 colours, touch), and the
+   older Pebble Time / Time Steel (`basalt`, 144×168 colour), Pebble Time Round (`chalk`, 180×180 round)
+   and Pebble 2 (`diorite`, 144×168 B&W). One build targets all six. The 144 px screens and chalk use the
+   small fonts (`g_small`); round layout numbers are tuned on gabbro and scaled with `RND()`. The original
+   Pebble / Steel (`aplite`) is left out: the app is 2 KB over its 24 KB app memory before any heap.
+   Buttons are the main input everywhere; touch is optional extra.
 10. **Page order** on the watch: "leave soonest" first (default) or "shortest walk" first; a phone setting.
 11. **The watch counts down by itself.** Departures travel as absolute epoch seconds; the watch redraws
     each minute and only asks the phone for more when a card runs out of catchable buses.

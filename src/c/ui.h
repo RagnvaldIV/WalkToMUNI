@@ -18,7 +18,9 @@ typedef struct {
 } Fonts;
 
 extern Fonts F;
-extern bool g_small;   // flint-sized screen (144 wide)
+extern bool g_small;   // small screen: 144 wide (flint, basalt, diorite) or the 180 round (chalk)
+// Round layouts are tuned on gabbro (260 px); RND scales those numbers to the screen (chalk is 180).
+#define RND(n) ((n) * PBL_DISPLAY_WIDTH / 260)
 
 void ui_init(void);
 int ui_text_h(GFont font);                       // height of one line of text in this font

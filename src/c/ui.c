@@ -5,9 +5,9 @@ Fonts F;
 bool g_small;
 
 void ui_init(void) {
-  g_small = PBL_DISPLAY_WIDTH < 160;
+  g_small = PBL_DISPLAY_WIDTH < 200;
   // Prototype MODELS.f (CSS px) → system fonts. Gothic N renders about like CSS 0.8 N.
-  if (g_small) {                                         // flint 144×168: xs 11, sm 13, md 14, lg 16, big 36
+  if (g_small) {                                         // 144×168 and the 180 round: xs 11, sm 13, md 14, lg 16, big 36
     F.clock = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
     F.xs = fonts_get_system_font(FONT_KEY_GOTHIC_14);
     F.xs_b = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
@@ -138,7 +138,7 @@ void ui_bus_icon(GContext *ctx, GPoint o, int size) {
 
 void ui_select_hint(GContext *ctx, GRect b) {
   int sz = g_small ? 20 : 26;
-  GPoint c = PBL_IF_ROUND_ELSE(GPoint(b.size.w - 34, b.size.h / 2), GPoint(b.size.w - sz / 2 - 3, b.size.h / 2));
+  GPoint c = PBL_IF_ROUND_ELSE(GPoint(b.size.w - RND(34), b.size.h / 2), GPoint(b.size.w - sz / 2 - 3, b.size.h / 2));
   graphics_context_set_fill_color(ctx, ui_fg());
   graphics_fill_circle(ctx, c, sz / 2);
   graphics_context_set_stroke_color(ctx, ui_bg());
@@ -150,7 +150,7 @@ void ui_select_hint(GContext *ctx, GRect b) {
 
 void ui_page_dots(GContext *ctx, GRect b, int n, int on) {
   if (n < 2) return;
-  int r = 2, gap = 9, x = b.size.w - PBL_IF_ROUND_ELSE(14, 5);
+  int r = 2, gap = 9, x = b.size.w - PBL_IF_ROUND_ELSE(RND(14), 5);
   int y0 = b.size.h / 2 - (n - 1) * gap / 2;
   for (int i = 0; i < n; i++) {
     GPoint p = GPoint(x, y0 + i * gap);
@@ -197,7 +197,7 @@ void ui_toast(const char *text) {
   GRect b = layer_get_bounds(window_get_root_layer(top));
   int w = ui_text_w(s_toast_text, F.xs_b) + 20, h = ui_text_h(F.xs_b) + 6;
   if (w > b.size.w - 20) w = b.size.w - 20;
-  GRect f = GRect((b.size.w - w) / 2, b.size.h * 9 / 10 - h - PBL_IF_ROUND_ELSE(10, 0), w, h);
+  GRect f = GRect((b.size.w - w) / 2, b.size.h * 9 / 10 - h - PBL_IF_ROUND_ELSE(RND(10), 0), w, h);
   if (!s_toast) { s_toast = layer_create(f); layer_set_update_proc(s_toast, prv_toast_draw); }
   layer_remove_from_parent(s_toast);
   layer_set_frame(s_toast, f);
