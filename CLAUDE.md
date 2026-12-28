@@ -70,7 +70,11 @@ unless a decision below says otherwise. Its script is split into sections named 
 - Public repo rules: no 511 key anywhere (the app takes it only from the settings page; there is no
   secrets file in `src/`), `dev.js` keeps `SEED_FAVS: []` and `DEMO: false`, and no screenshots or
   examples near the owner's home; use Church St & 18th St (37.76137, -122.42830) for examples.
-- Not done: milestone 6.
+- Milestone 6 (built 2026-12-28, version 1.0.0; waiting on the owner's check on the real watch): nearby
+  cards and Up = headroom (decisions 15 and 16), stop holding (`nearby.makeHold`), 15 s limit on 511 requests, 20 s on
+  GPS, the timer waits 10 min after a 429, an error doesn't replace cards that are still good (toast), the
+  watch shows its own error when the phone is silent. `test/index.test.js` runs `index.js` with a fake phone
+  and clock. Published as `site/WalkToMUNI.pbw` 1.0.0 (2026-12-28). Appstore listing not started.
 - The owner has a Pebble Round 2 (`gabbro`) and a 511 API token. Friends with other models, some on
   iPhone, want to use it. Opening the downloaded .pbw on the owner's phone offered to install it (2026-12-21).
 
@@ -114,6 +118,12 @@ unless a decision below says otherwise. Its script is split into sections named 
 14. **Stop index updates**: the settings page shows the index's age and prompts the user to update it when
     it is over 30 days old or its timetable has ended (`stops.freshness`). Updating downloads a hosted,
     prebuilt `stops.json` (rebuilt monthly) and caches it in `localStorage`; the bundled copy is the fallback.
+15. **Nearby routes as cards** (owner's request, 2026-12-28): after the last favorite, Down goes on to
+    cards for other routes in range, labelled "Nearby" (at most 8). Their live times are asked for only when
+    the user scrolls there (GET_NEARBY VALUE 1, then kept on until the app closes), or straight away when no
+    active favorite has a catchable bus. At most 3 extra stops, each route's nearest stop, favorites' requests
+    first. No Go-now vibration for them.
+16. **Up on the first card opens headroom** (a small "+" above the page dots hints at it).
 
 ## Architecture
 
@@ -145,14 +155,15 @@ bus ahead carried forward); the parser marks them scheduled (`rt` 0).
 
 ## Watch UI (see the prototype for exact layouts on all three models)
 
-- **Cards window** (root): one active favorite per page. Up/Down change page, Select opens detail,
+- **Cards window** (root): one active favorite per page, then nearby routes. Up/Down change page (Up on
+  the first opens headroom), Select opens detail,
   long-press Select opens the menu, Back exits. Page dots on the right edge.
   Card, top to bottom: clock · route pill (route colour) + headsign ("to Caltrain") · "Leave in" label
   (+N headroom tag when set) · big number with "min", or "Go now" · **stop name, bold, up to two lines,
   broken before " & "** so the cross street reads · "8:09 · 6 min walk" (`*` = scheduled, not live) ·
   "then 8:22 · 8:33". Leave colour: green > 2 min, orange 1–2, red at Go now (black on the Duo).
   Vibrate once (short pulse) when the first card reaches Go now.
-- **Prompt** (no active favorite in range): "No favorites nearby right now", Select → nearby routes.
+- **Prompt** (no catchable bus found, or no key and no favorite nearby): "No favorites nearby right now", Select → nearby routes.
 - **No stops** in range: Select → walk-range menu.
 - **Detail**: route + headsign, stop (two lines), walk min · metres (+headroom), next 3–4 departures
   with a filled dot for live and a hollow dot for scheduled.
@@ -172,7 +183,7 @@ bus ahead carried forward); the parser marks them scheduled (`rt` 0).
   byte-order mark before `JSON.parse`. Cache each stop's reply for 60 s.
 - **Rate limit budget: 60 requests per hour per key (511's default).** So: query at most the best
   3 stops per refresh (nearest stop per active favorite first), refresh no more often than every
-  3 minutes unless the watch asks because a bus left, and never in the background. Show ERROR code 4
+  3 minutes (6 when nearby routes are included, up to 6 stops) unless the watch asks because a bus left, and never in the background. Show ERROR code 4
   on the watch when rate limited. If testing burns through it, ask 511 for a higher limit
   (511sfbaydeveloperresources@googlegroups.com, without including the key).
 - 511 key: each user enters their own in the settings page (`localStorage` `key511`). Nothing is built

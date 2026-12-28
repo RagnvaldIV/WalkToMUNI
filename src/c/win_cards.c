@@ -1,4 +1,4 @@
-// win_cards.c: the root window. Port of the prototype's CardsWin / cardScreen / msgScreen.
+// win_cards.c: the root window: favorites, then nearby routes (label "Nearby"). Port of the prototype's CardsWin / cardScreen / msgScreen.
 // Card, top to bottom: clock · pill + "to headsign" · "Leave in" (+N) · big minutes or "Go now" ·
 // stop (bold, two lines, broken before " & ") · "8:09 · 6 min walk" · "then 8:22 · 8:33".
 #include "windows.h"
@@ -10,6 +10,7 @@ static Window *s_win;
 static Layer *s_canvas;
 static int s_idx;
 static char s_key[12];
+static bool s_past_favs;   // the page in view is a nearby card or the page after the favorites
 
 // Vertical fine-tuning: system fonts draw below the top of their box by a font-dependent amount.
 #define BIG_PULL PBL_IF_ROUND_ELSE(RND(10), g_small ? 8 : 10)
@@ -56,7 +57,7 @@ static void prv_draw_card(GContext *ctx, GRect b, Card *c, time_t now) {
   if (y < top) y = top;
 
   // clock
-  ui_status_clock(ctx, b, y - 1);
+  ui_status_clock(ctx, b, y - 1, c->nearby ? "Nearby" : NULL);
   y += h[R_CLOCK] + gap;
 
   // pill + headsign
@@ -140,7 +141,7 @@ static void prv_draw_card(GContext *ctx, GRect b, Card *c, time_t now) {
 static void prv_draw_msg(GContext *ctx, GRect b, const char *head, const char *sub, bool hint) {
   int w = b.size.w;
 #ifdef PBL_ROUND
-  ui_status_clock(ctx, b, RND(8));
+  ui_status_clock(ctx, b, RND(8), NULL);
   ui_bus_icon(ctx, GPoint(w / 2 - RND(19), RND(38)), RND(38));
   GRect hb = GRect(RND(40), RND(92), w - RND(88), 3 * ui_text_h(F.msg));   // clear of the Select hint at the right
   GSize hs = graphics_text_layout_get_content_size(head, F.msg, hb, GTextOverflowModeWordWrap, GTextAlignmentCenter);
@@ -149,7 +150,7 @@ static void prv_draw_msg(GContext *ctx, GRect b, const char *head, const char *s
   if (sy < RND(160)) sy = RND(160);
   ui_text(ctx, sub, F.sm, GRect(RND(40), sy, w - RND(90), 2 * ui_text_h(F.sm)), GTextAlignmentCenter, ui_mute());
 #else
-  ui_status_clock(ctx, b, 0);
+  ui_status_clock(ctx, b, 0, NULL);
   int size = g_small ? 26 : 34, y = ui_text_h(F.clock) + 6;
   ui_bus_icon(ctx, GPoint(w / 2 - size / 2 - 9, y), size);
   y += size * 115 / 100 + 4;
@@ -162,6 +163,11 @@ static void prv_draw_msg(GContext *ctx, GRect b, const char *head, const char *s
   if (hint) ui_select_hint(ctx, b);
 }
 
+// The page after the last favorite, until the nearby routes are in (then their cards take its place).
+static bool prv_has_tail(void) { return S.mode == MODE_CARDS && S.ncards && !S.cards[S.ncards - 1].nearby; }
+static int prv_pages(void) { return S.ncards + (prv_has_tail() ? 1 : 0); }
+static bool prv_on_tail(void) { return S.mode == MODE_CARDS && S.ncards && s_idx >= S.ncards; }
+
 static void prv_draw(Layer *layer, GContext *ctx) {
   GRect b = layer_get_bounds(layer);
   time_t now = time(NULL);
@@ -171,7 +177,7 @@ static void prv_draw(Layer *layer, GContext *ctx) {
   if (S.error[0]) {
     prv_draw_msg(ctx, b, S.error, "Select to try again", true);
   } else if (S.mode == MODE_LOADING) {
-    ui_status_clock(ctx, b, PBL_IF_ROUND_ELSE(RND(8), 0));
+    ui_status_clock(ctx, b, PBL_IF_ROUND_ELSE(RND(8), 0), NULL);
     ui_text(ctx, "Finding buses…", F.msg, GRect(10, b.size.h / 2 - ui_text_h(F.msg) / 2 - 4, b.size.w - 20,
             ui_text_h(F.msg)), GTextAlignmentCenter, ui_fg());
   } else if (S.mode == MODE_NOSTOPS) {
@@ -179,28 +185,57 @@ static void prv_draw(Layer *layer, GContext *ctx) {
     prv_draw_msg(ctx, b, buf, "Select to widen range", true);
   } else if (S.mode == MODE_PROMPT || !S.ncards) {
     prv_draw_msg(ctx, b, "No favorites nearby right now", "Select to pick a nearby route", true);
+  } else if (prv_on_tail()) {
+    if (S.more == MORE_YES) {
+      snprintf(buf, sizeof(buf), "No other buses within %d min walk", S.range);
+      prv_draw_msg(ctx, b, buf, "Select to widen range", true);
+    } else if (S.more == MORE_FAILED) {
+      prv_draw_msg(ctx, b, "Couldn't load nearby routes", "Select to try again", true);
+    } else {
+      prv_draw_msg(ctx, b, "Nearby routes", "Finding buses…", false);
+      ui_page_dots(ctx, b, prv_pages(), s_idx);
+    }
   } else {
-    if (s_idx >= S.ncards) s_idx = S.ncards - 1;
     prv_draw_card(ctx, b, &S.cards[s_idx], now);
-    ui_page_dots(ctx, b, S.ncards, s_idx);
+    ui_page_dots(ctx, b, prv_pages(), s_idx);
   }
 }
 
 // ---- buttons ----
 static void prv_remember(void) {
   if (S.mode == MODE_CARDS && s_idx < S.ncards) strncpy(s_key, S.cards[s_idx].key, sizeof(s_key) - 1);
+  else s_key[0] = '\0';
+  s_past_favs = S.mode == MODE_CARDS && S.ncards && (s_idx >= S.ncards || S.cards[s_idx].nearby);
 }
+static void prv_ask_more(void) {
+  S.want_more = true;
+  S.more = MORE_NO;
+  comm_get_nearby(true);
+}
+// Up on the first card opens headroom; Down after the last favorite goes on to nearby routes.
 static void prv_up(ClickRecognizerRef r, void *ctx) {
-  if (S.mode == MODE_CARDS && s_idx > 0) { s_idx--; prv_remember(); layer_mark_dirty(s_canvas); }
+  if (S.mode != MODE_CARDS || !S.ncards || S.error[0]) return;
+  if (s_idx == 0) { menu_window_push(MENU_HEADROOM, true); return; }
+  s_idx--;
+  prv_remember();
+  layer_mark_dirty(s_canvas);
 }
 static void prv_down(ClickRecognizerRef r, void *ctx) {
-  if (S.mode == MODE_CARDS && s_idx < S.ncards - 1) { s_idx++; prv_remember(); layer_mark_dirty(s_canvas); }
+  if (S.mode != MODE_CARDS || S.error[0] || s_idx >= prv_pages() - 1) return;
+  s_idx++;
+  prv_remember();
+  if (prv_on_tail() && !S.want_more) prv_ask_more();
+  layer_mark_dirty(s_canvas);
 }
 static void prv_select(ClickRecognizerRef r, void *ctx) {
   if (S.error[0]) { comm_get_nearby(true); ui_toast("Refreshing"); return; }
-  if (S.mode == MODE_CARDS && S.ncards) detail_window_push(S.cards[s_idx].key);
+  if (prv_on_tail()) {
+    if (S.more == MORE_YES) menu_window_push(MENU_RANGE, true);
+    else if (S.more == MORE_FAILED) { prv_ask_more(); layer_mark_dirty(s_canvas); }
+  }
+  else if (S.mode == MODE_CARDS && S.ncards) detail_window_push(S.cards[s_idx].key);
   else if (S.mode == MODE_PROMPT) menu_window_push(MENU_ROUTES, true);
-  else if (S.mode == MODE_NOSTOPS) menu_window_push(MENU_RANGE, false);
+  else if (S.mode == MODE_NOSTOPS) menu_window_push(MENU_RANGE, true);
 }
 static void prv_long_select(ClickRecognizerRef r, void *ctx) { menu_window_push(MENU_MAIN, false); }
 static void prv_clicks(void *ctx) {
@@ -227,8 +262,12 @@ void cards_window_push(void) {
 }
 
 void cards_on_nearby(void) {
-  int i = s_key[0] ? data_find_card(s_key) : -1;
-  s_idx = i >= 0 ? i : 0;
+  // On the page after the favorites (or on a nearby card that has gone) stay at that position: the first
+  // nearby card takes the waiting page's place. A favorite that has gone sends you back to the first card.
+  int i = s_key[0] ? data_find_card(s_key) : -1, last = prv_pages() - 1;
+  if (i >= 0) s_idx = i;
+  else if (!s_past_favs) s_idx = 0;
+  if (s_idx > last) s_idx = last < 0 ? 0 : last;
   prv_remember();
 }
 

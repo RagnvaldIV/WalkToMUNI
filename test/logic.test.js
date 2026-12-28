@@ -67,7 +67,7 @@ test('nearby: walk estimate and range filter', () => {
 });
 
 test('protocol: cards round-trip', () => {
-  const cards = [{ k: 'N|IB', r: 'N', c: '#0055AA', h: 'Caltrain', s: 'Church St & Duboce Ave', w: 4, m: 310, sc: 1, d: [{ t: 1800000000, rt: 1 }, { t: 1800000600, rt: 0 }], tc: '#000000' }];
+  const cards = [{ k: 'N|IB', r: 'N', c: '#0055AA', h: 'Caltrain', s: 'Church St & Duboce Ave', w: 4, m: 310, sc: 1, d: [{ t: 1800000000, rt: 1 }, { t: 1800000600, rt: 0 }], tc: '#000000', nb: 1 }];
   const packed = protocol.packCards(cards);
   assert.ok(!packed.includes('{'));
   assert.deepEqual(protocol.unpackCards(packed), cards);
@@ -77,4 +77,19 @@ test('protocol: cards round-trip', () => {
 test('protocol: routes round-trip', () => {
   const routes = [{ k: '33|IB', r: '33', c: '#55AA00', h: 'Sacramento + Cherry', s: '18th St & Church St', w: 1, fav: 1, sc: 0, tc: '#000000' }];
   assert.deepEqual(protocol.unpackRoutes(protocol.packRoutes(routes)), routes);
+});
+
+test('nearby: the chosen stop is held for 2 minutes unless its bus is gone or slipped', () => {
+  const now = 1_000_000;
+  const cand = (id, min, t) => ({ key: 'N|IB', stop: { id }, walk: { min, m: min * 80 }, deps: [{ t, rt: 1 }] });
+  const first = nearby.pickSoonest([cand('a', 2, now + 600), cand('b', 3, now + 660)], now, 0);
+  assert.equal(first[0].stop.id, 'a');
+  const hold = nearby.makeHold(first, now, null);
+  const at = (sec, ta, tb) => nearby.pickSoonest([cand('a', 2, ta), cand('b', 3, tb)], now + sec, 0, hold)[0].stop.id;
+  assert.equal(at(60, now + 640, now + 610), 'a', 'b is a little sooner now, but a is held');
+  assert.equal(at(130, now + 640, now + 610), 'b', 'the hold has run out');
+  assert.equal(at(60, now + 900, now + 610), 'b', "a's bus slipped by 5 minutes");
+  assert.equal(at(60, now + 100, now + 610), 'b', "a's bus can't be caught any more");
+  const again = nearby.makeHold(first, now + 60, hold);
+  assert.equal(again['N|IB'].at, now, 'the hold counts from when the stop was first chosen');
 });

@@ -55,7 +55,9 @@ function parse(text) {
 
 // cb(err, departures, fromCache). Caches per stop for maxAgeSec to protect the rate limit.
 // The cache is kept in localStorage ('cache511') so reopening the app within a minute costs nothing.
-// Errors: 'rate_limited' (HTTP 429), 'bad_key' (401/403), 'http_<status>', 'network', or a parse error.
+// Errors: 'rate_limited' (HTTP 429), 'bad_key' (401/403), 'http_<status>', 'network', 'timeout' (no answer in
+// TIMEOUT_MS), or a parse error. cb is called exactly once.
+var TIMEOUT_MS = 15000;
 var CACHE_KEY = 'cache511';
 function loadCache() {
   try { return (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem(CACHE_KEY))) || {}; }
@@ -68,7 +70,14 @@ function saveCache(cache, now, maxAgeSec) {
   try { localStorage.setItem(CACHE_KEY, JSON.stringify(keep)); } catch (e) { /* full: skip */ }
 }
 var cache = null;
-function fetchStop(key, stopCode, maxAgeSec, cb) {
+function fetchStop(key, stopCode, maxAgeSec, done) {
+  var timer = null, over = false;
+  function cb(err, deps, fromCache) {
+    if (over) return;
+    over = true;
+    clearTimeout(timer);
+    done(err, deps, fromCache);
+  }
   if (!cache) cache = loadCache();
   var hit = cache[stopCode], now = Date.now() / 1000;
   if (hit && now - hit.at < maxAgeSec) return cb(null, hit.deps, true);
@@ -77,11 +86,15 @@ function fetchStop(key, stopCode, maxAgeSec, cb) {
     if (xhr.status === 429) return cb(new Error('rate_limited'));
     if (xhr.status === 401 || xhr.status === 403) return cb(new Error('bad_key'));
     if (xhr.status !== 200) return cb(new Error('http_' + xhr.status));
-    try { var deps = parse(xhr.responseText); cache[stopCode] = { at: now, deps: deps }; saveCache(cache, now, maxAgeSec); cb(null, deps, false); }
-    catch (e) { cb(e); }
+    var deps;
+    try { deps = parse(xhr.responseText); } catch (e) { return cb(e); }
+    cache[stopCode] = { at: now, deps: deps };
+    saveCache(cache, now, maxAgeSec);
+    cb(null, deps, false);
   };
   xhr.onerror = function () { cb(new Error('network')); };
   xhr.open('GET', url(key, stopCode));
+  timer = setTimeout(function () { cb(new Error('timeout')); }, TIMEOUT_MS);
   xhr.send();
 }
 

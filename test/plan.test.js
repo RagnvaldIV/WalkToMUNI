@@ -52,7 +52,7 @@ test('plan: departures of other routes at the stop are ignored', () => {
 test('plan: prompt when no favorite is active nearby; routes list nearby keys', () => {
   const p = plan.prepare(IDX, ALL, CORNER, [always('38R|IB')], SET, DATE, 50);
   assert.equal(p.mode, plan.MODE.prompt);
-  assert.deepEqual(p.fetch, [], 'no 511 request needed');
+  assert.ok(p.looked && p.fetch.length >= 1 && p.fetch.length <= 3, 'nearby routes are looked up instead');
   const m = plan.finish(IDX, p, {}, SET, DATE, NOW);
   assert.equal(m.mode, plan.MODE.prompt);
   const keys = m.routes.map(r => r.k);
@@ -98,4 +98,40 @@ test('plan: request budget over a sliding hour', () => {
   assert.equal(plan.budgetLeft([], now, 50), 50);
   assert.equal(plan.budgetLeft([now - 10, now - 3599, now - 3600, now - 7200], now, 50), 48);
   assert.deepEqual(plan.pruneStamps([now - 10, now - 4000], now), [now - 10]);
+});
+
+test('plan: no favorite nearby → cards for nearby routes (decision 15)', () => {
+  const p = plan.prepare(IDX, ALL, CORNER, [always('38R|IB')], SET, DATE, 50);
+  const m = plan.finish(IDX, p, { 13322: DEPS }, SET, DATE, NOW);
+  assert.equal(m.mode, plan.MODE.cards);
+  assert.deepEqual(m.cards.map(c => [c.k, c.nb]), [['33|IB', 1]]);
+  assert.equal(m.more, plan.MORE.yes);
+});
+
+test('plan: nearby routes follow the favorites, only when asked, without repeating them', () => {
+  const now = DATE.getTime() / 1000, d = (key, min) => ({ key, t: now + min * 60, rt: 1 });
+  const favs = [always('33|IB')];
+  const less = plan.prepare(IDX, ALL, CORNER, favs, SET, DATE, 50);
+  assert.equal(less.looked, false);
+  assert.equal(plan.finish(IDX, less, { 13322: DEPS }, SET, DATE, NOW).more, plan.MORE.no);
+  const p = plan.prepare(IDX, ALL, CORNER, favs, SET, DATE, 50, true);
+  assert.ok(p.fetch.length <= 6 && new Set(p.fetch).size === p.fetch.length);
+  assert.deepEqual(p.fetch.slice(0, less.fetch.length), less.fetch, 'favorites keep their requests');
+  assert.ok(p.others.every(c => c.key !== '33|IB' && c.key !== 'NOWL|IB'));
+  const deps = {};
+  p.fetch.forEach(id => { deps[id] = [d('33|IB', 30), d('33|OB', 12), d('J|IB', 14), d('J|OB', 16)]; });
+  const m = plan.finish(IDX, p, deps, SET, DATE, now);
+  assert.equal(m.cards[0].k, '33|IB', 'the favorite is first although it leaves last');
+  assert.ok(m.cards.length > 1);
+  assert.deepEqual(m.cards.map(c => c.nb), m.cards.map((c, i) => i ? 1 : 0));
+});
+
+test('plan: the budget goes to favorites first; more = failed when nearby stops got no answer', () => {
+  const p = plan.prepare(IDX, ALL, CORNER, [always('33|IB')], SET, DATE, 1, true);
+  assert.deepEqual(p.fetch, ['13322']);
+  const far = plan.prepare(IDX, ALL, CORNER, [always('33|IB')], SET, DATE, 50, true);
+  far.others = far.others.filter(c => c.stop.id !== '13322');
+  const m = plan.finish(IDX, far, { 13322: DEPS }, SET, DATE, NOW);
+  assert.equal(m.more, plan.MORE.failed);
+  assert.equal(m.cards.length, 1, 'the favorite still shows');
 });

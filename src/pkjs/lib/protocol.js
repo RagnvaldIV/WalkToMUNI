@@ -13,11 +13,12 @@ function hexToInt(hex) { return parseInt(String(hex).replace('#', ''), 16) || 0;
 function intToHex(n) { return '#' + ('000000' + (+n || 0).toString(16).toUpperCase()).slice(-6); }
 
 // card: { k, r, c (#RRGGBB), h (headsign), s (stop name), w (walk min), m (walk metres), sc (0|1), d: [{t, rt}],
-//         tc (#RRGGBB pill text colour, default white) }
+//         tc (#RRGGBB pill text colour, default white), nb (0|1: a nearby route, not a favorite) }
 function packCards(cards) {
   return cards.map(function (c) {
     return [clean(c.k), clean(c.r), String(hexToInt(c.c)), clean(c.h), clean(c.s), String(c.w), String(c.m), c.sc ? '1' : '0',
-      c.d.map(function (d) { return d.t + (d.rt ? '+' : '-'); }).join(','), String(hexToInt(c.tc || '#FFFFFF'))].join(US);
+      c.d.map(function (d) { return d.t + (d.rt ? '+' : '-'); }).join(','), String(hexToInt(c.tc || '#FFFFFF')),
+      c.nb ? '1' : '0'].join(US);
   }).join(RS);
 }
 
@@ -27,7 +28,7 @@ function unpackCards(str) {
     var f = rec.split(US);
     return { k: f[0], r: f[1], c: intToHex(f[2]), h: f[3], s: f[4], w: +f[5], m: +f[6], sc: f[7] === '1' ? 1 : 0,
       d: f[8] ? f[8].split(',').map(function (x) { return { t: parseInt(x, 10), rt: x.slice(-1) === '+' ? 1 : 0 }; }) : [],
-      tc: f[9] === undefined ? '#FFFFFF' : intToHex(f[9]) };
+      tc: f[9] === undefined ? '#FFFFFF' : intToHex(f[9]), nb: f[10] === '1' ? 1 : 0 };
   });
 }
 

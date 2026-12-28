@@ -50,8 +50,8 @@ void ui_pill(GContext *ctx, const char *label, GFont f, int x, int y, int min_w,
 void ui_clock_icon(GContext *ctx, GPoint centre, int r, GColor c);
 void ui_bus_icon(GContext *ctx, GPoint top_left, int size);
 void ui_select_hint(GContext *ctx, GRect bounds);      // "›" bubble next to the Select button
-void ui_page_dots(GContext *ctx, GRect bounds, int n, int on);
-void ui_status_clock(GContext *ctx, GRect bounds, int y);
+void ui_page_dots(GContext *ctx, GRect bounds, int n, int on);   // a "+" above the first page: Up = headroom
+void ui_status_clock(GContext *ctx, GRect bounds, int y, const char *label);   // "8:03 · label"; label can be NULL
 
 // Toast: a short message over the top window, gone after 1.6 s.
 void ui_toast(const char *text);

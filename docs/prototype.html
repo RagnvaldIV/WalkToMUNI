@@ -212,8 +212,8 @@ th{font-weight:600;color:var(--mute)}td.n{text-align:right;white-space:nowrap}
   <p class="lede">The phone app owns settings, favorites and their schedules, location and every network call, and does the choosing. The watch gets a small payload with departure times as clock times, counts down on its own, and lays it out for whichever model it is.</p>
   <div class="cols">
     <div><h3>Watch app (C SDK)</h3>
-      <ul><li><b>Cards window</b>: one active favorite per page; Up/Down pages, Select opens details, hold Select for the menu.</li>
-      <li><b>Prompt state</b>: no active favorite in range, so Select opens nearby routes.</li>
+      <ul><li><b>Cards window</b>: one active favorite per page, then nearby routes; Up/Down pages, Up on the first card sets headroom, Select opens details, hold Select for the menu.</li>
+      <li><b>Prompt state</b>: nothing nearby has a catchable bus, so Select opens the list of nearby routes.</li>
       <li><b>Detail window</b>: the stop, then next departures, live vs scheduled.</li>
       <li><b>Menu</b>: headroom, refresh, add nearby route (as an always favorite), walk range.</li>
       <li>Can add a favorite but not remove one or edit schedules; that's phone-only.</li>
@@ -245,14 +245,16 @@ for fav in active:
          of first(dep where dep ≥ now + headroom + walk)
          by (dep, walk)
 cards sorted by leave time (or walk)
-none?  → prompt with nearby routes
+none, or scrolled past them?
+  → cards for nearby routes too
+still none? → prompt with route list
 no stops? → offer a wider range</pre></div>
   </div>
 
   <div class="two">
     <div><h3>Messages</h3>
       <table class="stack"><thead><tr><th>Message</th><th>Direction</th><th>Carries</th></tr></thead><tbody>
-      <tr><td>GET_NEARBY</td><td>watch → phone</td><td>nothing; phone uses its own location</td></tr>
+      <tr><td>GET_NEARBY</td><td>watch → phone</td><td>whether to include nearby routes; phone uses its own location</td></tr>
       <tr><td>NEARBY</td><td>phone → watch</td><td>mode, cards (scheduled ones flagged) or nearby routes, range, headroom, theme with today's sunrise and sunset</td></tr>
       <tr><td>GET_ROUTES / ROUTES</td><td>both</td><td>route-directions in range, stop, walk, saved flag</td></tr>
       <tr><td>ADD_FAV</td><td>watch → phone</td><td>route|direction key, saved as always</td></tr>
@@ -451,14 +453,14 @@ const DEFAULT_FAVS=()=>[{id:newId(),k:'J|IB',sch:null},{id:newId(),k:'14R|IB',sc
 const phone={
  favs:store.get('favs2',null)||(store.get('favs',null)||[]).map(k=>({id:newId(),k,sch:null})),
  range:store.get('range',10),pace:store.get('pace','normal'),sort:store.get('sort','leave'),key:store.get('key',''),hr:store.get('hr',0),theme:store.get('theme','a'),
- loc:store.get('gps',{...SAMPLE_PLACES[0]}),lastList:null,now:null,sig:'',
+ loc:store.get('gps',{...SAMPLE_PLACES[0]}),lastList:null,more:false,now:null,sig:'',
  save(){store.set('favs2',this.favs);for(const k of['range','pace','sort','key','hr','theme'])store.set(k,this[k])},
  radius(){return this.range*PACE[this.pace]/DETOUR},
  th(){const t=sun.times(new Date(simNow()),this.loc.lat,this.loc.lon);return{m:this.theme,sr:t?Math.round(t.rise/60000):null,ss:t?Math.round(t.set/60000):null}},
  act(){return schedule.active(this.favs,new Date(simNow()))},
  async handle(m){
   switch(m.type){
-   case'GET_NEARBY':return this.pushNearby();
+   case'GET_NEARBY':if(m.more)this.more=true;return this.pushNearby();
    case'GET_ROUTES':this.lastList='routes';return this.pushRoutes();
    case'ADD_FAV':if(!this.favs.some(f=>f.k===m.k&&!f.sch))this.favs.push({id:newId(),k:m.k,sch:null});ptoast('Watch added '+m.k.replace('|',' '));break;
    case'SET_RANGE':this.range=m.min;break;
@@ -476,11 +478,15 @@ const phone={
   const cands=[];stops.forEach((s,i)=>{if(walks[i].min>this.range)return;for(const k of s.rd)if(A.keys.has(k))cands.push({key:k,stop:s,walk:walks[i]})});
   await Promise.all(cands.map(async c=>{c.deps=await sf511.departures(c.stop,c.key,at,8)}));
   const picks=core.pickSoonest(cands,at,this.hr);
-  if(!picks.length){const routes=opts.map(o=>{const{dir,...d}=core.describe(o.key);return{...d,s:o.stop.n,w:o.walk.min,fav:A.always.has(o.key)?1:0}});
+  // Nearby routes: when the watch scrolled past the favorites (more), or when no favorite has a catchable bus.
+  const look=this.more||!picks.length;let near=[];
+  if(look){const oc=[];stops.forEach((s,i)=>{if(walks[i].min>this.range)return;for(const k of s.rd)if(!A.keys.has(k))oc.push({key:k,stop:s,walk:walks[i]})});
+   await Promise.all(oc.map(async c=>{c.deps=await sf511.departures(c.stop,c.key,at,8)}));near=core.pickSoonest(oc,at,this.hr)}
+  if(!picks.length&&!near.length){const routes=opts.map(o=>{const{dir,...d}=core.describe(o.key);return{...d,s:o.stop.n,w:o.walk.min,fav:A.always.has(o.key)?1:0}});
    this.now={mode:'prompt',routes};renderPhone();return send('phone',{type:'NEARBY',mode:'prompt',...base,routes})}
-  const cards=core.sortCards(picks.map(p=>{const{dir,...d}=core.describe(p.key);return{...d,s:p.stop.n,w:p.walk.min,m:p.walk.m,d:p.catch.slice(0,4),...(A.schedOnly.has(p.key)?{sc:1}:{})}}),this.sort);
-  this.now={mode:'cards',cards:cards.map(c=>({...c,n:picks.find(p=>p.key===c.k).n}))};renderPhone();
-  send('phone',{type:'NEARBY',mode:'cards',...base,cards})},
+  const mk=(ps,nb)=>core.sortCards(ps.map(p=>{const{dir,...d}=core.describe(p.key);return{...d,s:p.stop.n,w:p.walk.min,m:p.walk.m,d:p.catch.slice(0,4),...(A.schedOnly.has(p.key)?{sc:1}:{}),...(nb?{nb:1}:{})}}),this.sort).slice(0,8),cards=[...mk(picks),...mk(near,true)];
+  this.now={mode:'cards',cards:cards.map(c=>({...c,n:[...picks,...near].find(p=>p.key===c.k).n}))};renderPhone();
+  send('phone',{type:'NEARBY',mode:'cards',more:look?1:0,...base,cards})},
  async pushRoutes(){const{opts}=await this.inRange(),A=this.act();
   send('phone',{type:'ROUTES',items:opts.map(o=>{const{dir,...d}=core.describe(o.key);return{...d,s:o.stop.n,w:o.walk.min,fav:A.always.has(o.key)?1:0,...(A.keys.has(o.key)&&!A.always.has(o.key)?{sc:1}:{})}})})}};
 if(!store.get('favs2',null)&&!phone.favs.length)phone.favs=DEFAULT_FAVS();
@@ -628,7 +634,7 @@ const HL=()=>M.color?'#0055AA':'var(--wfg)';
 const HLfg=()=>M.color?'#fff':'var(--wbg)';
 const pillFg=hex=>M.color?fgc(hex):'var(--wbg)';
 
-const st={mode:'loading',cards:[],routes:null,range:10,hr:0,nfav:0,idx:0,lastReq:0,lastGo:null,th:{m:'a',sr:null,ss:null},dark:false};
+const st={mode:'loading',cards:[],routes:null,range:10,hr:0,nfav:0,idx:0,lastReq:0,lastGo:null,more:0,wantMore:false,th:{m:'a',sr:null,ss:null},dark:false};
 const view=()=>$('#view');
 let toastT;function toast(t){const el=$('#toast');if(!el)return;el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),1600)}
 function ah(b,t){const sz=M.w<160?20:26;const p=M.round?{back:[36,76],up:[224,76],select:[226,130],down:[224,184]}[b]:{back:[sz/2+3,M.h*.3],up:[M.w-sz/2-3,M.h*.25],select:[M.w-sz/2-3,M.h/2],down:[M.w-sz/2-3,M.h*.75]}[b];
@@ -664,8 +670,8 @@ function RoutesWin(fromPrompt){return MenuWin('Nearby routes',()=>st.routes&&st.
  {empty:'No routes in range',onPush(){st.routes=null;watch.send({type:'GET_ROUTES'})}})}
 function RangeWin(){return MenuWin('Walk range',()=>[5,10,15,20].map(n=>({t:n+' min',sub:n===st.range?'✓ current':'',n})),
  it=>{watch.send({type:'SET_RANGE',min:it.n});st.mode='loading';toast('Range '+it.n+' min');watch.pop()})}
-function HeadroomWin(){return MenuWin('Headroom',()=>[0,2,5,10].map(n=>({t:n?'+'+n+' min':'None',sub:n===st.hr?'✓ current':n?'to get out the door':'leave as you walk',n})),
- it=>{st.hr=it.n;watch.send({type:'SET_HEADROOM',min:it.n});toast(it.n?'Leaving '+it.n+' min earlier':'No headroom');watch.pop();watch.pop()})}
+function HeadroomWin(fromCards){return MenuWin('Headroom',()=>[0,2,5,10].map(n=>({t:n?'+'+n+' min':'None',sub:n===st.hr?'✓ current':n?'to get out the door':'leave as you walk',n})),
+ it=>{st.hr=it.n;watch.send({type:'SET_HEADROOM',min:it.n});toast(it.n?'Leaving '+it.n+' min earlier':'No headroom');watch.pop();if(!fromCards)watch.pop()})}
 function ThemeWin(){return MenuWin('Theme',()=>[['a','Auto','sunrise / sunset'],['l','Light',''],['d','Dark','']].map(([m,t,s])=>({t,sub:m===st.th.m?'✓ current':s,m})),
  it=>{st.th={...st.th,m:it.m};watch.send({type:'SET_THEME',m:it.m});toast('Theme: '+it.t);watch.pop();watch.pop()})}
 function MainMenu(){return MenuWin('Menu',()=>[
@@ -690,14 +696,20 @@ function busIcon(s){return`<svg width="${s}" height="${s*1.15}" viewBox="0 0 38 
 function msgScreen(head,sub){const f=M.f;
  if(M.round)return`<div class="c" style="top:10px;font-size:15px;font-weight:700">${fmt(nowMin())}</div><div style="position:absolute;left:111px;top:36px">${busIcon(38)}</div><div class="c" style="top:100px;left:36px;right:36px;font-size:20px;font-weight:700;white-space:normal">${head}</div><div class="c g" style="top:162px;left:36px;right:36px;font-size:15px;white-space:normal">${sub}</div>`+ah('select','›');
  return col(`${statusBar()}<div style="margin-top:6px">${busIcon(M.w<160?26:34)}</div><div style="font-size:${f.lg}px;font-weight:700;margin-top:4px;padding-right:18px">${head}</div><div class="g" style="font-size:${f.sm}px;margin-top:4px;padding-right:18px">${sub}</div>`)+ah('select','›')}
+// The page after the last favorite, until the nearby routes are in.
+const hasTail=()=>st.mode==='cards'&&st.cards.length>0&&!st.cards[st.cards.length-1].nb;
+const nPages=()=>st.cards.length+(hasTail()?1:0);
+function pageDots(){const n=nPages(),first=Math.max(0,Math.min(st.idx-3,n-7)),shown=Math.min(7,n);
+ const plus=st.idx===0?`<b style="font-size:11px;line-height:8px;margin:0 -1px;color:${C('var(--wacc)')}">+</b>`:'';
+ return`<div class="dots" style="right:${M.round?12:3}px">${plus}${n>1?Array.from({length:shown},(_,i)=>`<i class="${first+i===st.idx?'on':''}"></i>`).join(''):''}</div>`}
 function cardScreen(c,d,now){const f=M.f,sc=c.sc?clockIco(M.round?13:f.xs):'';
- const dots=st.cards.length>1?`<div class="dots" style="right:${M.round?12:3}px">${st.cards.map((_,i)=>`<i class="${i===st.idx?'on':''}"></i>`).join('')}</div>`:'';
+ const dots=pageDots(),nb=c.nb?' · Nearby':'';
  const pill=`<span class="pill" style="background:${esc(C(c.c))};color:${pillFg(c.c)};font-size:${f.pill}px;line-height:${f.pill+7}px;min-width:${f.pill*2}px">${esc(c.r)}</span>`;
  if(!d.length)return(M.round?`<div class="c" style="top:6px;font-size:15px;font-weight:700">${fmt(now)}</div><div class="c" style="top:30px">${pill}</div><div class="c" style="top:110px;font-size:18px;font-weight:700">Updating…</div>`:col(`${statusBar()}${pill}<div style="margin:auto;font-size:${f.md}px;font-weight:700">Updating…</div>`))+dots;
  const l=d[0].t-now-c.w-st.hr,lc=leaveColor(l),hrTag=st.hr?` <span style="color:${C('var(--wacc)')};font-weight:700">+${st.hr}</span>`:'';
  const big=l<=0?`<span style="font-size:${Math.round(f.big*.8)}px">Go now</span>`:`${l}<small style="font-size:${f.md}px;margin-left:2px">min</small>`;
  const then=d.length>1?`then ${d.slice(1,3).map(x=>fmt(x.t)).join(' · ')}`:'';
- if(M.round)return`<div class="c" style="top:6px;font-size:15px;font-weight:700">${fmt(now)}</div>
+ if(M.round)return`<div class="c" style="top:6px;font-size:15px;font-weight:700">${fmt(now)}${nb}</div>
   <div class="c" style="top:30px;display:flex;justify-content:center">${pill}</div><div class="c" style="top:61px;left:34px;right:34px;font-size:17px;font-weight:700">${sc}to ${esc(c.h)}</div>
   <div class="c" style="top:84px;font-size:14px">${l<=0?'&nbsp;':'Leave in'}${st.hr?` <span style="color:${C('var(--wacc)')};font-weight:700">+${st.hr} headroom</span>`:''}</div>
   <div class="c" style="top:98px;font-size:${f.big}px;line-height:52px;font-weight:700;color:${lc}">${big}</div>
@@ -716,10 +728,11 @@ const CardsWin={
   if(st.mode==='loading')return M.round?`<div class="c" style="top:120px;font-size:20px;font-weight:700">Finding buses…</div>`:col(`${statusBar()}<div style="margin:auto;font-size:${M.f.lg}px;font-weight:700">Finding buses…</div>`);
   if(st.mode==='nostops')return msgScreen(`No Muni stops within ${st.range} min walk`,'Select to widen range');
   if(st.mode==='prompt')return msgScreen('No favorites nearby right now','Select to pick a nearby route');
+  if(st.idx>=st.cards.length)return st.more?msgScreen(`No other buses within ${st.range} min walk`,'Select to widen range'):msgScreen('Nearby routes','Finding buses…')+pageDots();
   const c=st.cards[st.idx];return c?cardScreen(c,live(c),now):''},
- up(){if(st.mode==='cards'&&st.idx>0){st.idx--;watch.render()}},
- down(){if(st.mode==='cards'&&st.idx<st.cards.length-1){st.idx++;watch.render()}},
- select(){if(st.mode==='cards'){const c=st.cards[st.idx];c&&watch.push(DetailWin(c.k))}else if(st.mode==='prompt')watch.push(RoutesWin(true));else if(st.mode==='nostops')watch.push(RangeWin())},
+ up(){if(st.mode!=='cards')return;if(st.idx===0)watch.push(HeadroomWin(true));else{st.idx--;watch.render()}},
+ down(){if(st.mode!=='cards'||st.idx>=nPages()-1)return;st.idx++;if(st.idx>=st.cards.length&&!st.wantMore){st.wantMore=true;st.more=0;watch.request(true)}watch.render()},
+ select(){if(st.mode==='cards'&&st.idx>=st.cards.length){if(st.more)watch.push(RangeWin())}else if(st.mode==='cards'){const c=st.cards[st.idx];c&&watch.push(DetailWin(c.k))}else if(st.mode==='prompt')watch.push(RoutesWin(true));else if(st.mode==='nostops')watch.push(RangeWin())},
  back(){toast('Back here exits the app')}};
 const watch={stack:[CardsWin],
  top(){return this.stack[this.stack.length-1]},
@@ -731,13 +744,13 @@ const watch={stack:[CardsWin],
  pop(){if(this.stack.length>1)this.stack.pop();this.render()},
  press(b){const w=this.top();if(b==='back'){w.back?w.back():this.pop();return}if(b==='long'){if(w===CardsWin)this.push(MainMenu());return}w[b]&&w[b]()},
  send(m){send('watch',m)},
- request(force){const t=Date.now();if(!force&&t-st.lastReq<3000)return;st.lastReq=t;this.send({type:'GET_NEARBY'})},
+ request(force){const t=Date.now();if(!force&&t-st.lastReq<3000)return;st.lastReq=t;this.send({type:'GET_NEARBY',...(st.wantMore?{more:1}:{})})},
  onMessage(m){
-  if(m.type==='NEARBY'){const cur=st.cards[st.idx]?.k;st.mode=m.mode;st.cards=m.cards||[];st.range=m.range;st.hr=m.hr||0;st.nfav=m.nfav;if(m.th)st.th=m.th;
-   const i=st.cards.findIndex(c=>c.k===cur);st.idx=i>=0?i:0;if(m.mode==='prompt')st.routes=m.routes}
+  if(m.type==='NEARBY'){const cur=st.cards[st.idx]?.k,past=st.mode==='cards'&&st.cards.length>0&&(!st.cards[st.idx]||st.cards[st.idx].nb),at=st.idx;st.more=m.more||0;st.mode=m.mode;st.cards=m.cards||[];st.range=m.range;st.hr=m.hr||0;st.nfav=m.nfav;if(m.th)st.th=m.th;
+   const i=st.cards.findIndex(c=>c.k===cur);st.idx=i>=0?i:past?Math.max(0,Math.min(at,nPages()-1)):0;if(m.mode==='prompt')st.routes=m.routes}
   if(m.type==='ROUTES')st.routes=m.items;
   this.render();this.checkGo()},
- checkGo(){if(st.mode!=='cards')return;const c=st.cards[0];if(!c)return;const d=live(c)[0];const go=d&&d.t-nowMin()-c.w-st.hr<=0?c.k+d.t:null;
+ checkGo(){if(st.mode!=='cards')return;const c=st.cards[0];if(!c||c.nb)return;const d=live(c)[0];const go=d&&d.t-nowMin()-c.w-st.hr<=0?c.k+d.t:null;
   if(go&&go!==st.lastGo){const el=$('#case');if(el){el.classList.remove('vibe');void el.offsetWidth;el.classList.add('vibe')}logLine('watch (local)','vibes_short_pulse()','Go now for '+c.r+' to '+c.h,'w')}st.lastGo=go}};
 
 /* ================= sim harness: watch hardware ================= */

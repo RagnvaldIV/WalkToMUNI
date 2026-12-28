@@ -149,11 +149,26 @@ void ui_select_hint(GContext *ctx, GRect b) {
 }
 
 void ui_page_dots(GContext *ctx, GRect b, int n, int on) {
-  if (n < 2) return;
+  const int max = 7;                                     // more would run off the edge of a round screen
+  int first = 0, shown = n;
+  if (n > max) {
+    shown = max;
+    first = on - max / 2;
+    if (first < 0) first = 0;
+    if (first > n - max) first = n - max;
+  }
   int r = 2, gap = 9, x = b.size.w - PBL_IF_ROUND_ELSE(RND(14), 5);
-  int y0 = b.size.h / 2 - (n - 1) * gap / 2;
-  for (int i = 0; i < n; i++) {
-    GPoint p = GPoint(x, y0 + i * gap);
+  int y0 = b.size.h / 2 - (shown - 1) * gap / 2;
+  if (on == 0) {
+    GPoint p = GPoint(x - PBL_IF_ROUND_ELSE(2, 0), y0 - gap - 2);
+    graphics_context_set_stroke_color(ctx, ui_accent());
+    graphics_context_set_stroke_width(ctx, 1);
+    graphics_draw_line(ctx, GPoint(p.x - 3, p.y), GPoint(p.x + 3, p.y));
+    graphics_draw_line(ctx, GPoint(p.x, p.y - 3), GPoint(p.x, p.y + 3));
+  }
+  if (n < 2) return;
+  for (int i = first; i < first + shown; i++) {
+    GPoint p = GPoint(x, y0 + (i - first) * gap);
     if (i == on) { graphics_context_set_fill_color(ctx, ui_fg()); graphics_fill_circle(ctx, p, r + 1); }
     else {
 #ifdef PBL_COLOR
@@ -167,10 +182,13 @@ void ui_page_dots(GContext *ctx, GRect b, int n, int on) {
   }
 }
 
-void ui_status_clock(GContext *ctx, GRect b, int y) {
-  char t[8];
+void ui_status_clock(GContext *ctx, GRect b, int y, const char *label) {
+  char t[8], line[24];
   ui_fmt_time(time(NULL), t, sizeof(t));
-  ui_text(ctx, t, F.clock, GRect(0, y, b.size.w, ui_text_h(F.clock)), GTextAlignmentCenter, ui_fg());
+  if (label && PBL_IF_ROUND_ELSE(g_small, false)) snprintf(line, sizeof(line), "%s", label);   // chalk: no room for both
+  else if (label) snprintf(line, sizeof(line), "%s · %s", t, label);
+  else snprintf(line, sizeof(line), "%s", t);
+  ui_text(ctx, line, F.clock, GRect(0, y, b.size.w, ui_text_h(F.clock)), GTextAlignmentCenter, ui_fg());
 }
 
 // ---- toast ----

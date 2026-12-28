@@ -42,7 +42,10 @@ function catchable(deps, needMin, now) {
 // cands: [{ key, stop, walk, deps: [{ t: epochSec, rt: 0|1 }] }]
 // One pick per key: the stop whose first catchable bus leaves soonest; ties go to the shorter walk.
 // Each pick gets n = how many stops were compared for that key.
-function pickSoonest(cands, now, headroomMin) {
+// hold (optional): makeHold() output of the previous refresh. The stop shown last time is kept for HOLD_SEC, so
+// the card doesn't hop between stops while you set off, unless its bus is gone or has slipped.
+var HOLD_SEC = 120, HOLD_SLIP_SEC = 120;
+function pickSoonest(cands, now, headroomMin, hold) {
   var by = {}, order = [];
   cands.forEach(function (c) {
     var b = by[c.key];
@@ -53,8 +56,26 @@ function pickSoonest(cands, now, headroomMin) {
     if (!b.catch || d[0].t < b.catch[0].t || (d[0].t === b.catch[0].t && c.walk.min < b.walk.min)) {
       b.stop = c.stop; b.walk = c.walk; b.catch = d;
     }
+    var h = hold && hold[c.key];
+    if (h && h.stop === c.stop.id && now - h.at < HOLD_SEC && d[0].t <= h.t + HOLD_SLIP_SEC) {
+      b.held = { stop: c.stop, walk: c.walk, catch: d };
+    }
+  });
+  order.forEach(function (k) {
+    var b = by[k];
+    if (b.held) { b.stop = b.held.stop; b.walk = b.held.walk; b.catch = b.held.catch; delete b.held; }
   });
   return order.map(function (k) { return by[k]; }).filter(function (p) { return p.catch; });
+}
+
+// What to remember for the next pickSoonest: { key: { stop, at (when this stop was first chosen), t (its bus) } }
+function makeHold(picks, now, old) {
+  var out = {};
+  picks.forEach(function (p) {
+    var h = old && old[p.key];
+    out[p.key] = { stop: p.stop.id, at: h && h.stop === p.stop.id ? h.at : now, t: p.catch[0].t };
+  });
+  return out;
 }
 
 // Nearest stop per key within range (for the "pick a nearby route" list).
@@ -75,5 +96,5 @@ function sortPicks(picks, sort, headroomMin) {
 
 module.exports = {
   DETOUR: DETOUR, PACE: PACE, metres: metres, estimateWalk: estimateWalk, candidates: candidates,
-  catchable: catchable, pickSoonest: pickSoonest, nearestPerKey: nearestPerKey, sortPicks: sortPicks
+  catchable: catchable, pickSoonest: pickSoonest, makeHold: makeHold, nearestPerKey: nearestPerKey, sortPicks: sortPicks
 };

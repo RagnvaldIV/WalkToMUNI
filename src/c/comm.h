@@ -6,7 +6,8 @@
 typedef enum { CHANGE_NEARBY, CHANGE_ROUTES, CHANGE_ERROR } Change;
 
 void comm_init(void (*on_change)(Change what));
-void comm_get_nearby(bool force);      // not forced: at most once a minute
+void comm_get_nearby(bool force);      // not forced: at most once a minute; includes nearby routes if S.want_more
+void comm_expect_reply(void);          // shows an error if the phone says nothing for a while
 void comm_get_routes(void);
 void comm_add_fav(const char *key);
 void comm_set_range(int min);

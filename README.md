@@ -12,8 +12,8 @@ distance:
 
 Times are live from 511 SF Bay where Muni tracks the vehicle, and scheduled otherwise (marked `*`).
 Favorites can be **always on** or **on a schedule**, for example the inbound direction on weekday
-mornings and the outbound direction on weekday evenings. If none of your favorites stops nearby, the
-watch offers the routes that do.
+mornings and the outbound direction on weekday evenings. Scroll past your favorites to see the other
+routes near you; if none of your favorites has a bus you can catch nearby, those show straight away.
 
 Works on the **Pebble Round 2**, **Pebble Time 2** and **Pebble 2 Duo**, and on the older **Pebble Time**,
 **Pebble Time Steel**, **Pebble Time Round** and **Pebble 2** (SE and HR). Not on the original 2013 Pebble or
@@ -45,7 +45,8 @@ requests.
    paste the token in step 3.
 
 A key allows 60 requests an hour. WalkToMUNI uses at most 3 each time it refreshes (about every 3
-minutes while the app is open, and never when it's closed), so normal use stays well inside that.
+minutes while the app is open, and never when it's closed), or 6 about every 6 minutes once you scroll on
+to nearby routes. It stops at 50 an hour.
 
 ### 2. Install the app on your watch
 
@@ -85,7 +86,7 @@ whether a key is saved, never the key itself.
 
 The first time, your phone asks whether the Pebble app may use your location: allow it. The app needs
 it to find the stops around you. You'll see "Finding buses…" and then a card for each favorite that
-has a stop within walking range.
+has a stop within walking range, or for the routes near you if none has.
 
 ---
 
@@ -95,7 +96,8 @@ has a stop within walking range.
 
 | Button | On a card | Elsewhere |
 |---|---|---|
-| Up / Down | previous / next favorite | move in lists |
+| Up / Down | previous / next card; after your favorites come nearby routes | move in lists |
+| Up on the first card (the small **+**) | set headroom | |
 | Select | details: the next 3–4 buses at that stop | choose; on a message screen, its action |
 | Hold Select | menu | |
 | Back | leave the app | go back |
@@ -104,11 +106,12 @@ has a stop within walking range.
 · the stop, with the cross street on its own line · when the bus leaves and how long the walk is · the
 buses after it. A `*` after a time means scheduled only: no live tracking for that trip yet. The
 colour of "Leave in" goes from green to orange (1–2 min) to red (Go now). The watch buzzes once when
-your first card reaches Go now. Dots on the right show which card you're on.
+your first favorite reaches Go now. Dots on the right show which card you're on. Cards marked **Nearby** are
+routes that aren't among your active favorites: the 3 nearest stops with other routes are looked up.
 
 **The menu** (hold Select):
 - **Headroom:** extra minutes to get out the door (none, 2, 5 or 10), added to every walk. Handy
-  while you're putting your shoes on. It stays set until you change it.
+  while you're putting your shoes on. Quicker: press Up on the first card. It stays set until you change it.
 - **Theme:** auto (dark from sunset to sunrise), light or dark.
 - **Refresh:** ask for new times now.
 - **Add nearby route:** the routes stopping near you; adding one makes it an always-on favorite.
@@ -130,12 +133,17 @@ your first card reaches Go now. Dots on the right show which card you're on.
 
 | Message | What to do |
 |---|---|
-| No favorites nearby right now | None of your active favorites stops within your walk range. Select shows the routes that do. Scheduled favorites only count during their time window. |
+| No favorites nearby right now | None of your active favorites stops within your walk range, and no live times could be found for other routes. Select shows the routes that stop near you. Scheduled favorites only count during their time window. |
+| No other buses within N min walk | You scrolled past your favorites and nothing else stops nearby. Select to widen the walk range. |
+| Couldn't load nearby routes | The request limit or a network problem; Select to try again. |
 | No Muni stops within N min walk | Select to widen the walk range. |
 | Add your 511 key in settings | Step 3 above. |
 | 511 key not accepted | Check the token was pasted whole (no spaces), or ask 511 for a new one. |
 | 511 limit reached, try later | The key's 60 requests per hour are used up; it recovers within the hour. |
-| No GPS fix | Allow location for the Pebble app in your phone's settings, or step outside. |
+| Location is off for the Pebble app | Allow location for the Pebble app in your phone's settings. |
+| No GPS fix | Step outside or near a window, then Select to try again. |
+| Phone not connected | The watch has lost its phone; it asks again once it's back. |
+| No answer from the phone | Check that the Pebble app is running on the phone, then Select to try again. |
 | No network | Your phone is offline. |
 | 511 error | 511 had a problem; Select to try again. |
 

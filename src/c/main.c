@@ -15,9 +15,9 @@ void windows_refresh_all(void) {
   menus_refresh();
 }
 
-// Vibrate once (short pulse) when the first card reaches "Go now".
+// Vibrate once (short pulse) when the first card reaches "Go now"; only for favorites.
 static void prv_check_go(time_t now) {
-  if (S.mode != MODE_CARDS || !S.ncards || !S.cards[0].ndeps || data_leave(&S.cards[0], now) > 0) {
+  if (S.mode != MODE_CARDS || !S.ncards || S.cards[0].nearby || !S.cards[0].ndeps || data_leave(&S.cards[0], now) > 0) {
     s_last_go[0] = '\0';
     return;
   }
@@ -32,13 +32,18 @@ static void prv_check_go(time_t now) {
 
 static void prv_on_change(Change what) {
   if (what == CHANGE_NEARBY) cards_on_nearby();
+  // A failed refresh doesn't hide times that are still good: say so briefly and keep counting down.
+  if (what == CHANGE_ERROR && data_usable()) { ui_toast(S.error); S.error[0] = '\0'; }
   windows_refresh_all();
   prv_check_go(time(NULL));
 }
 
 static void prv_tick(struct tm *tm, TimeUnits changed) {
   time_t now = time(NULL);
-  if (S.mode == MODE_CARDS && data_prune(now)) comm_get_nearby(false);
+  if (S.mode == MODE_CARDS) {
+    if (data_prune(now)) comm_get_nearby(false);
+    cards_on_nearby();                                 // a nearby card may have been dropped
+  }
   windows_refresh_all();
   prv_check_go(now);
 }

@@ -8,7 +8,7 @@
 
 typedef struct {
   MenuKind kind;
-  bool from_prompt;
+  bool from_cards;
   Window *win;
   Layer *title;
   MenuLayer *menu;
@@ -93,9 +93,11 @@ static void prv_select(MenuWin *m, int i) {
       return;
     case MENU_HEADROOM:
       S.headroom = HEADROOM[i];
+      data_prune(time(NULL));                            // the phone's reply brings back any that fit again
+      cards_on_nearby();
       data_save();
       comm_set_headroom(S.headroom);
-      prv_pop(2);
+      prv_pop(m->from_cards ? 1 : 2);
       if (S.headroom) { snprintf(buf, sizeof(buf), "Leaving %d min earlier", S.headroom); ui_toast(buf); }
       else ui_toast("No headroom");
       break;
@@ -122,7 +124,7 @@ static void prv_select(MenuWin *m, int i) {
       comm_add_fav(r->key);
       r->fav = true;
       snprintf(buf, sizeof(buf), "Added %s", r->route);
-      if (m->from_prompt) { S.mode = MODE_LOADING; prv_pop(1); }
+      if (m->from_cards) { S.mode = MODE_LOADING; prv_pop(1); }
       else menu_layer_reload_data(m->menu);
       ui_toast(buf);
       break;
@@ -264,14 +266,14 @@ static void prv_unload(Window *w) {
   free(m);
 }
 
-void menu_window_push(MenuKind kind, bool from_prompt) {
+void menu_window_push(MenuKind kind, bool from_cards) {
   int slot = -1;
   for (int i = 0; i < MAX_OPEN; i++) if (!s_open[i]) { slot = i; break; }
   if (slot < 0) return;
   MenuWin *m = calloc(1, sizeof(MenuWin));
   if (!m) return;
   m->kind = kind;
-  m->from_prompt = from_prompt;
+  m->from_cards = from_cards;
   m->win = window_create();
   s_open[slot] = m;
   window_set_user_data(m->win, m);

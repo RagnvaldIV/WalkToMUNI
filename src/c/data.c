@@ -48,8 +48,8 @@ void data_parse_cards(const char *packed) {
   S.ncards = 0;
   char *rest = s_scratch, *rec;
   while (S.ncards < MAX_CARDS && (rec = prv_next(&rest, RS))) {
-    char *f[10];
-    if (prv_fields(rec, f, 10) < 9) continue;     // malformed record
+    char *f[11];
+    if (prv_fields(rec, f, 11) < 9) continue;     // malformed record
     Card *c = &S.cards[S.ncards];
     prv_copy(c->key, f[0], sizeof(c->key));
     prv_copy(c->route, f[1], sizeof(c->route));
@@ -60,6 +60,7 @@ void data_parse_cards(const char *packed) {
     c->metres = atoi(f[6]);
     c->sched = f[7][0] == '1';
     c->text = f[9] ? atoi(f[9]) : 0xFFFFFF;
+    c->nearby = f[10] && f[10][0] == '1';
     c->ndeps = 0;
     char *deps = f[8], *d;
     while (c->ndeps < MAX_DEPS && (d = prv_next(&deps, ',')) && *d) {
@@ -94,8 +95,10 @@ void data_parse_routes(const char *packed) {
 }
 
 // Catchable: departure >= now + (walk + headroom) minutes (decision 3).
+// A favorite without departures stays ("Updating…"); a nearby route is just dropped.
 bool data_prune(time_t now) {
   bool empty = false;
+  int kept = 0;
   for (int i = 0; i < S.ncards; i++) {
     Card *c = &S.cards[i];
     int k = 0;
@@ -103,9 +106,19 @@ bool data_prune(time_t now) {
       if (c->dep[j] - now >= (c->walk + S.headroom) * 60) { c->dep[k] = c->dep[j]; c->live[k] = c->live[j]; k++; }
     }
     c->ndeps = k;
+    if (!k && c->nearby) continue;
     if (!k) empty = true;
+    if (kept != i) S.cards[kept] = *c;
+    kept++;
   }
-  return empty;
+  S.ncards = kept;
+  return empty || !kept;
+}
+
+bool data_usable(void) {
+  if (S.mode != MODE_CARDS) return false;
+  for (int i = 0; i < S.ncards; i++) if (S.cards[i].ndeps) return true;
+  return false;
 }
 
 int data_leave(const Card *c, time_t now) {

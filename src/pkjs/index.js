@@ -27,7 +27,9 @@ var THEME_CODE = { a: 0, l: 1, d: 2 }, THEME_NAME = ['a', 'l', 'd'];
 
 var BUDGET_PER_HOUR = 50;       // 511 allows 60; leave room for tools/check-511.js
 var CACHE_SEC = 60;             // reuse a stop's reply for a minute
-var TIMER_REFRESH_SEC = 180;    // refresh no more often than every 3 minutes on our own
+var TIMER_REFRESH_SEC = 180;    // refresh no more often than every 3 minutes on our own (6 when a refresh costs over 3)
+var RETRY_SEC = 60, RATE_RETRY_SEC = 600;       // after an error, the timer waits this long
+var GPS_GUARD_MS = 20000;       // some phones never call back at all
 var GPS_MAX_AGE_MS = 60000;
 
 // The stop index: a downloaded one (localStorage 'stopsIdx') when it is newer than the bundled copy.
@@ -39,7 +41,8 @@ var IDX = BUNDLED_IDX, ALL;
   } catch (e) { /* bundled copy */ }
   ALL = stops.expand(IDX);
 })();
-var state = { loc: null, locAt: 0, sig: '', lastRefresh: 0, busy: false, again: null, wantsRoutes: false, near: [] };
+var state = { loc: null, locAt: 0, sig: '', lastRefresh: 0, busy: false, again: null, wantsRoutes: false, near: [],
+  more: false, hold: null, cost: 0, retryAt: 0 };
 
 function log(s) { console.log('[muni] ' + s); }
 
@@ -90,17 +93,25 @@ function sendError(code, text) {
 // ---- GPS ----
 function withFix(cb) {
   if (state.loc && Date.now() - state.locAt < GPS_MAX_AGE_MS) return cb(state.loc);
+  var over = false, guard = setTimeout(function () { failed({ code: 3, message: 'no callback' }); }, GPS_GUARD_MS);
   navigator.geolocation.getCurrentPosition(function (pos) {
+    if (over) return;
+    over = true;
+    clearTimeout(guard);
     state.loc = { lat: pos.coords.latitude, lon: pos.coords.longitude };
     state.locAt = Date.now();
     log('fix ' + state.loc.lat.toFixed(5) + ',' + state.loc.lon.toFixed(5) + ' ±' + Math.round(pos.coords.accuracy) + ' m');
     cb(state.loc);
-  }, function (e) {
+  }, failed, { enableHighAccuracy: true, timeout: 15000, maximumAge: GPS_MAX_AGE_MS });
+  function failed(e) {
+    if (over) return;
+    over = true;
+    clearTimeout(guard);
     log('no fix: ' + e.code + ' ' + e.message);
     if (state.loc) return cb(state.loc);                     // an older fix beats nothing
-    sendError(ERR.gps, 'No GPS fix');
+    sendError(ERR.gps, e.code === 1 ? 'Location is off for the Pebble app' : 'No GPS fix');
     cb(null);
-  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: GPS_MAX_AGE_MS });
+  }
 }
 
 // ---- 511 with the request budget ----
@@ -133,7 +144,7 @@ function fetchAll(codes, cb) {
   }
   codes.forEach(function (code) {
     sf511.fetchStop(key, code, CACHE_SEC, function (err, d, fromCache) {
-      if (!fromCache) spend();
+      if (!fromCache && !(err && err.message === 'network')) spend();     // never reached 511: not counted
       if (err) { errors.push(err.message); log('511 stop ' + code + ': ' + err.message); }
       else { deps[code] = d; log('511 stop ' + code + ': ' + d.length + ' departures' + (fromCache ? ' (cached)' : '')); }
       if (--left === 0) cb(deps, errors);
@@ -143,7 +154,7 @@ function fetchAll(codes, cb) {
 function errorFor(errors) {
   if (errors.indexOf('rate_limited') >= 0) return [ERR.rate, '511 limit reached, try later'];
   if (errors.indexOf('bad_key') >= 0) return [ERR.key, '511 key not accepted'];
-  if (errors.indexOf('network') >= 0) return [ERR.network, 'No network'];
+  if (errors.indexOf('network') >= 0 || errors.indexOf('timeout') >= 0) return [ERR.network, 'No network'];
   return [ERR.api, '511 error'];
 }
 
@@ -152,34 +163,47 @@ function errorFor(errors) {
 function refresh(reason) {
   if (state.busy) { state.again = reason; return; }
   var watchAsked = reason === 'watch' || reason === 'ready' || reason === 'change';
-  if (reason === 'timer' && Date.now() / 1000 - state.lastRefresh < TIMER_REFRESH_SEC) return;
+  var nowSec = Date.now() / 1000;
+  if (reason === 'timer' && (nowSec < state.retryAt ||
+      nowSec - state.lastRefresh < TIMER_REFRESH_SEC * (state.cost > plan.MAX_STOPS ? 2 : 1))) return;
   state.busy = true;
   withFix(function (loc) {
     if (!loc) return done();
     var set = settings(), f = favs(), date = new Date();
     state.sig = schedule.signature(f, date);
-    var left = budget();
-    var p = plan.prepare(IDX, ALL, loc, f, set, date, left);
-    state.near = nearKeys(p);
-    log('refresh (' + reason + '): mode ' + p.mode + ', ' + p.mine.length + ' candidates, fetch ' +
-      (p.fetch.join(' ') || 'none') + ', budget ' + left + '/h');
-    if (p.mode === plan.MODE.cards && !p.fetch.length) {
-      if (watchAsked) sendError(ERR.rate, '511 limit reached, try later');
-      return done();
-    }
-    if (p.fetch.length && !apiKey() && !dev.DEMO) { sendError(ERR.key, 'Add your 511 key in settings'); return done(); }
-    fetchAll(p.fetch, function (deps, errors) {
-      if (p.fetch.length && !Object.keys(deps).length) {
-        var e = errorFor(errors);
-        sendError(e[0], e[1]);
+    var keyOk = !!apiKey() || dev.DEMO;
+    look(state.more);
+
+    // more: also look up nearby routes that aren't favorites. If no favorite has a catchable bus, look()
+    // runs once more with more = true (the stops already asked come from the cache).
+    function look(more) {
+      var left = keyOk ? budget() : 0;
+      var p = plan.prepare(IDX, ALL, loc, f, set, date, left, more);
+      state.near = nearKeys(p);
+      log('refresh (' + reason + '): mode ' + p.mode + ', ' + p.mine.length + ' candidates' +
+        (p.looked ? ' + ' + p.others.length + ' nearby' : '') + ', fetch ' + (p.fetch.join(' ') || 'none') + ', budget ' + left + '/h');
+      if (p.mode === plan.MODE.cards && !p.fetch.length) {
+        if (!keyOk) sendError(ERR.key, 'Add your 511 key in settings');
+        else if (watchAsked) sendError(ERR.rate, '511 limit reached, try later');
         return done();
       }
-      state.lastRefresh = Date.now() / 1000;
-      var m = plan.finish(IDX, p, deps, set, date, Date.now() / 1000);
-      sendNearby(m, set, f, loc, date);
-      if (state.wantsRoutes) sendRoutes(p, date, deps);
-      done();
-    });
+      fetchAll(p.fetch, function (deps, errors) {
+        if (p.fetch.length && !Object.keys(deps).length) {
+          var e = errorFor(errors);
+          state.retryAt = Date.now() / 1000 + (e[0] === ERR.rate ? RATE_RETRY_SEC : RETRY_SEC);
+          sendError(e[0], e[1]);
+          return done();
+        }
+        var now = Date.now() / 1000, m = plan.finish(IDX, p, deps, set, date, now, state.hold);
+        if (!m.cards && p.mode === plan.MODE.cards && !p.looked) return look(true);
+        state.lastRefresh = now;
+        state.cost = p.fetch.length;
+        state.hold = m.hold || null;
+        sendNearby(m, set, f, loc, date);
+        if (state.wantsRoutes) sendRoutes(p, date, deps);
+        done();
+      });
+    }
   });
   function done() {
     state.busy = false;
@@ -189,13 +213,13 @@ function refresh(reason) {
 
 function sendNearby(m, set, f, loc, date) {
   var st = sun.times(date, loc.lat, loc.lon);
-  var msg = { TYPE: T.NEARBY, MODE: m.mode, RANGE: set.range, HEADROOM: set.headroom, NFAV: f.length,
+  var msg = { TYPE: T.NEARBY, MODE: m.mode, RANGE: set.range, HEADROOM: set.headroom, NFAV: f.length, MORE: m.more || 0,
     THEME: THEME_CODE[set.theme] || 0,
     SUNRISE: st ? Math.round(st.rise / 1000) : 0, SUNSET: st ? Math.round(st.set / 1000) : 0 };
   if (m.cards) msg.CARDS = protocol.packCards(m.cards);
   if (m.routes) msg.ROUTES = protocol.packRoutes(m.routes);
   log('NEARBY mode ' + m.mode + (m.cards ? ': ' + m.cards.map(function (c) {
-    return c.k + ' @' + c.s + ' walk ' + c.w + ' min, next ' + c.d.map(function (d) {
+    return (c.nb ? '+' : '') + c.k + ' @' + c.s + ' walk ' + c.w + ' min, next ' + c.d.map(function (d) {
       return Math.round((d.t - Date.now() / 1000) / 60) + (d.rt ? '' : '*');
     }).join('/') + ' min';
   }).join('; ') : m.routes ? ': ' + m.routes.length + ' nearby routes' : ''));
@@ -278,7 +302,9 @@ Pebble.addEventListener('appmessage', function (e) {
   var p = e.payload, type = p.TYPE;
   log('watch says type ' + type);
   switch (type) {
-    case T.GET_NEARBY: return refresh('watch');
+    case T.GET_NEARBY:
+      if (p.VALUE) state.more = true;                          // scrolled past the favorites; stays on while open
+      return refresh('watch');
     case T.GET_ROUTES: state.wantsRoutes = true; return routesNow();
     case T.ADD_FAV:
       var f = favs();

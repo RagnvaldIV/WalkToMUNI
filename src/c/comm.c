@@ -14,7 +14,35 @@ static int s_tries;
 static time_t s_asked_at;
 static void (*s_on_change)(Change);
 
+static AppTimer *s_reply_timer;
+#define REPLY_MS 45000                                 // the phone may need 20 s for GPS and 15 s for 511
+
 static void prv_pump(void);
+
+static void prv_fail(const char *text) {
+  snprintf(S.error, sizeof(S.error), "%s", text);
+  if (S.want_more && S.more == MORE_NO) S.more = MORE_FAILED;
+  if (s_on_change) s_on_change(CHANGE_ERROR);
+}
+
+static void prv_no_reply(void *ctx) {
+  s_reply_timer = NULL;
+  APP_LOG(APP_LOG_LEVEL_WARNING, "no reply from the phone");
+  prv_fail(connection_service_peek_pebble_app_connection() ? "No answer from the phone" : "Phone not connected");
+}
+
+static void prv_reply_seen(void) {
+  if (s_reply_timer) { app_timer_cancel(s_reply_timer); s_reply_timer = NULL; }
+}
+
+void comm_expect_reply(void) {
+  prv_reply_seen();
+  s_reply_timer = app_timer_register(connection_service_peek_pebble_app_connection() ? REPLY_MS : 3000,
+                                     prv_no_reply, NULL);
+}
+
+// The phone came back: ask again if there is nothing useful on the screen.
+static void prv_connection(bool connected) { if (connected && !data_usable()) comm_get_nearby(true); }
 
 static void prv_retry(void *ctx) { prv_pump(); }
 
@@ -62,11 +90,12 @@ void comm_get_nearby(bool force) {
   if (!force && now - s_asked_at < 60) return;
   s_asked_at = now;
   APP_LOG(APP_LOG_LEVEL_INFO, "GET_NEARBY%s", force ? " (forced)" : "");
-  prv_queue(T_GET_NEARBY, false, 0, NULL);
+  comm_expect_reply();
+  prv_queue(T_GET_NEARBY, true, S.want_more ? 1 : 0, NULL);
 }
 void comm_get_routes(void) { S.routes_loaded = false; prv_queue(T_GET_ROUTES, false, 0, NULL); }
 void comm_add_fav(const char *key) { prv_queue(T_ADD_FAV, false, 0, key); }
-void comm_set_range(int min) { prv_queue(T_SET_RANGE, true, min, NULL); }
+void comm_set_range(int min) { comm_expect_reply(); prv_queue(T_SET_RANGE, true, min, NULL); }
 void comm_set_headroom(int min) { prv_queue(T_SET_HEADROOM, true, min, NULL); }
 void comm_set_theme(int theme) { prv_queue(T_SET_THEME, true, theme, NULL); }
 
@@ -78,11 +107,11 @@ static int prv_int(DictionaryIterator *it, uint32_t key, int dflt) {
 static void prv_inbox(DictionaryIterator *it, void *ctx) {
   int type = prv_int(it, MESSAGE_KEY_TYPE, 0);
   Tuple *t;
+  if (type == T_ERROR || type == T_NEARBY) prv_reply_seen();
   if (type == T_ERROR) {
     t = dict_find(it, MESSAGE_KEY_TEXT);
-    snprintf(S.error, sizeof(S.error), "%s", t ? t->value->cstring : "Phone error");
-    APP_LOG(APP_LOG_LEVEL_WARNING, "ERROR %d: %s", prv_int(it, MESSAGE_KEY_VALUE, 0), S.error);
-    if (s_on_change) s_on_change(CHANGE_ERROR);
+    APP_LOG(APP_LOG_LEVEL_WARNING, "ERROR %d: %s", prv_int(it, MESSAGE_KEY_VALUE, 0), t ? t->value->cstring : "");
+    prv_fail(t ? t->value->cstring : "Phone error");
   } else if (type == T_NEARBY) {
     S.error[0] = '\0';
     S.mode = prv_int(it, MESSAGE_KEY_MODE, MODE_LOADING);
@@ -92,6 +121,7 @@ static void prv_inbox(DictionaryIterator *it, void *ctx) {
     S.theme = prv_int(it, MESSAGE_KEY_THEME, S.theme);
     S.sunrise = prv_int(it, MESSAGE_KEY_SUNRISE, S.sunrise);
     S.sunset = prv_int(it, MESSAGE_KEY_SUNSET, S.sunset);
+    S.more = prv_int(it, MESSAGE_KEY_MORE, MORE_NO);
     S.ncards = 0;
     if ((t = dict_find(it, MESSAGE_KEY_CARDS))) data_parse_cards(t->value->cstring);
     if ((t = dict_find(it, MESSAGE_KEY_ROUTES))) data_parse_routes(t->value->cstring);
@@ -118,4 +148,6 @@ void comm_init(void (*on_change)(Change)) {
   app_message_register_outbox_sent(prv_sent);
   app_message_register_outbox_failed(prv_failed);
   app_message_open(app_message_inbox_size_maximum(), 128);
+  connection_service_subscribe((ConnectionHandlers) { .pebble_app_connection_handler = prv_connection });
+  comm_expect_reply();                                 // the phone sends the first NEARBY by itself
 }
