@@ -93,15 +93,41 @@ test('index: nearby cards straight away without favorites; also when the favorit
   assert.deepEqual(flags(gone.last()), [['J|IB', '1']]);
 });
 
-test('index: no key → key error with a favorite nearby, the route list without one, never a request', () => {
-  const fav = phone({ store: { favs: withKey(['33|IB']).favs }, reply: good });
-  fav.ready();
-  assert.deepEqual([fav.last().TYPE, fav.last().VALUE], [ERROR, 3]);
-  const none = phone({ store: {}, reply: good });
-  none.ready();
-  assert.equal(none.last().MODE, 1);
-  assert.ok(none.last().ROUTES.length > 0);
-  assert.equal(fav.asked.length + none.asked.length, 0);
+test('index: no key but favorites saved → key error, never a request', () => {
+  const p = phone({ store: { favs: withKey(['33|IB']).favs }, reply: good });
+  p.ready();
+  assert.deepEqual([p.last().TYPE, p.last().VALUE], [ERROR, 3]);
+  assert.equal(p.asked.length, 0);
+});
+
+test('index: demo without key and favorites: no GPS, no requests, times count down, ends when set up', () => {
+  let gps = 0;
+  const p = phone({ store: {}, reply: good, gps: ok => { gps++; ok({ coords: CORNER }); } });
+  p.ready();
+  const first = p.last();
+  assert.deepEqual([first.TYPE, first.MODE, first.DEMO, first.NFAV], [NEARBY, 0, 1, 0]);
+  assert.deepEqual(flags(first).slice(0, 2), [['33|IB', '0'], ['J|IB', '0']]);
+  assert.ok(flags(first).slice(2).some(f => f[1] === '1'), 'nearby routes are there too');
+  const dep = m => +m.CARDS.split('\x1f')[8].split(/[+-]/)[0];
+  p.watch({ TYPE: 1, VALUE: 0 });
+  assert.equal(dep(p.last()), dep(first), 'a refresh keeps the same bus');
+  p.run(3600);
+  assert.equal(p.last().DEMO, 1);
+  assert.ok(dep(p.last()) > p.now() / 1000 - 600);
+  assert.equal(gps + p.asked.length, 0);
+  p.watch({ TYPE: 5, KEY: '33|IB' });                          // added a favorite: real use starts
+  assert.deepEqual([p.last().TYPE, p.last().VALUE], [ERROR, 3]);
+  p.store.key511 = '"test"';
+  p.watch({ TYPE: 1, VALUE: 0 });
+  assert.deepEqual([p.last().TYPE, p.last().DEMO], [NEARBY, 0]);
+});
+
+test('index: in the demo, "Add nearby route" still lists the routes really around you', () => {
+  const p = phone({ store: {}, reply: good });
+  p.ready();
+  p.watch({ TYPE: 3 });
+  assert.equal(p.last().TYPE, 4);
+  assert.ok(p.last().ROUTES.length > 0);
 });
 
 test('index: GPS denied, or never answering, gives an error and the next try works', () => {

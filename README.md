@@ -130,6 +130,11 @@ routes that aren't among your active favorites: the 3 nearest stops with other r
   old or Muni's timetable has changed, and **Update stop data** downloads the latest (rebuilt on the 1st
   of every month).
 
+### Demo
+
+Until you've added a 511 key or a favorite, the app shows sample times at Church St & 18th St, marked
+**Demo** on every card. They aren't real departures. Setting up (step 3) ends the demo.
+
 ### Messages on the watch
 
 | Message | What to do |
@@ -139,6 +144,7 @@ routes that aren't among your active favorites: the 3 nearest stops with other r
 | Couldn't load nearby routes | The request limit or a network problem; Select to try again. |
 | No Muni stops within N min walk | Select to widen the walk range. |
 | Add your 511 key in settings | Step 3 above. |
+| These are sample times | You're in the demo; see step 3 above to set the app up. |
 | 511 key not accepted | Check the token was pasted whole (no spaces), or ask 511 for a new one. |
 | 511 limit reached, try later | The key's 60 requests per hour are used up; it recovers within the hour. |
 | Location is off for the Pebble app | Allow location for the Pebble app in your phone's settings. |

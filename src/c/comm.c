@@ -122,6 +122,7 @@ static void prv_inbox(DictionaryIterator *it, void *ctx) {
     S.sunrise = prv_int(it, MESSAGE_KEY_SUNRISE, S.sunrise);
     S.sunset = prv_int(it, MESSAGE_KEY_SUNSET, S.sunset);
     S.more = prv_int(it, MESSAGE_KEY_MORE, MORE_NO);
+    S.demo = prv_int(it, MESSAGE_KEY_DEMO, 0) != 0;
     S.ncards = 0;
     if ((t = dict_find(it, MESSAGE_KEY_CARDS))) data_parse_cards(t->value->cstring);
     if ((t = dict_find(it, MESSAGE_KEY_ROUTES))) data_parse_routes(t->value->cstring);

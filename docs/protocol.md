@@ -3,7 +3,7 @@
 AppMessage dictionaries. Every message has `TYPE`. Keys go in `package.json` under `pebble.messageKeys`:
 
 ```
-TYPE, MODE, RANGE, HEADROOM, NFAV, THEME, SUNRISE, SUNSET, CARDS, ROUTES, KEY, VALUE, TEXT, MORE
+TYPE, MODE, RANGE, HEADROOM, NFAV, THEME, SUNRISE, SUNSET, CARDS, ROUTES, KEY, VALUE, TEXT, MORE, DEMO
 ```
 
 ## Message types
@@ -11,7 +11,7 @@ TYPE, MODE, RANGE, HEADROOM, NFAV, THEME, SUNRISE, SUNSET, CARDS, ROUTES, KEY, V
 | TYPE | Name | Direction | Other keys |
 |---|---|---|---|
 | 1 | GET_NEARBY | watch → phone | VALUE = 1 to include nearby routes that aren't favorites (sticky until the phone JS restarts), else 0. The phone uses its own GPS fix |
-| 2 | NEARBY | phone → watch | MODE, RANGE, HEADROOM, NFAV, THEME, SUNRISE, SUNSET, MORE, and CARDS (mode cards) or ROUTES (mode prompt) |
+| 2 | NEARBY | phone → watch | MODE, RANGE, HEADROOM, NFAV, THEME, SUNRISE, SUNSET, MORE, DEMO, and CARDS (mode cards) or ROUTES (mode prompt) |
 | 3 | GET_ROUTES | watch → phone | none |
 | 4 | ROUTES | phone → watch | ROUTES |
 | 5 | ADD_FAV | watch → phone | KEY = "N\|IB". Saved as an always-on favorite |
@@ -24,6 +24,8 @@ MODE: 0 cards, 1 prompt (no catchable bus found, or no 511 key and no favorite n
 MORE: 0 nearby routes were not looked up, 1 they were (CARDS holds any with a catchable bus, after the
 favorites), 2 they were wanted but couldn't be loaded. The phone looks them up by itself when no active
 favorite has a catchable bus.
+DEMO: 1 when the times are samples (`src/pkjs/lib/demo.js`): no 511 key and no saved favorites. The watch
+labels every card and adds a last page that says so.
 ERROR codes: 1 no GPS fix, 2 no network, 3 no 511 key, 4 rate limited, 5 511 error.
 
 After any change (ADD_FAV, SET_*), the phone replies with a fresh NEARBY (and ROUTES if the watch had

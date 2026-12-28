@@ -70,11 +70,11 @@ unless a decision below says otherwise. Its script is split into sections named 
 - Public repo rules: no 511 key anywhere (the app takes it only from the settings page; there is no
   secrets file in `src/`), `dev.js` keeps `SEED_FAVS: []` and `DEMO: false`, and no screenshots or
   examples near the owner's home; use Church St & 18th St (37.76137, -122.42830) for examples.
-- Milestone 6 (built 2026-12-28, version 1.0.0; the owner confirmed the nearby cards on the real watch): nearby
+- Milestone 6 (built 2026-12-28, version 1.0.0; demo mode added in 1.1.0; the owner confirmed the nearby cards on the real watch): nearby
   cards and Up = headroom (decisions 15 and 16), stop holding (`nearby.makeHold`), 15 s limit on 511 requests, 20 s on
   GPS, the timer waits 10 min after a 429, an error doesn't replace cards that are still good (toast), the
   watch shows its own error when the phone is silent. `test/index.test.js` runs `index.js` with a fake phone
-  and clock. Published as `site/WalkToMUNI.pbw` 1.0.0 (2026-12-28). Appstore
+  and clock. `site/WalkToMUNI.pbw` is 1.1.0 (2026-12-28; the appstore has 1.0.0 until the owner uploads it). Appstore
   listing drafted in `docs/store/` (text, icons, 5 screenshots per model; category Daily); live since 2026-12-28 at
   https://apps.repebble.com/baaeb0f3ee534c3198d6b72b.
 - The owner has a Pebble Round 2 (`gabbro`) and a 511 API token. Friends with other models, some on
@@ -126,6 +126,11 @@ unless a decision below says otherwise. Its script is split into sections named 
     active favorite has a catchable bus. At most 3 extra stops, each route's nearest stop, favorites' requests
     first. No Go-now vibration for them.
 16. **Up on the first card opens headroom** (a small "+" above the page dots hints at it).
+17. **Demo mode** (owner's request, 2026-12-28; not in the prototype): with no 511 key and no saved favorites,
+    the app shows sample times at Church St & 18th St (`lib/demo.js`), without GPS or requests. Every card says
+    "Demo", a last page explains how to get real times, and it never vibrates. Meant for the appstore's
+    browser preview, which runs the real app in an emulator (its location falls back to Palo Alto and its
+    requests go through a relay, so nobody should enter a key there). Saving a favorite or key ends it.
 
 ## Architecture
 
@@ -138,6 +143,7 @@ watch (C, src/c/)            phone (PebbleKit JS, src/pkjs/)          outside
                                 lib/sf511.js    (parse tested; fetch)
                                 lib/protocol.js (pure, tested)
                                 lib/plan.js     (pure, tested: fix + 511 → NEARBY)
+                                lib/demo.js     (pure, tested: sample times before setup)
                                 lib/stops.js    (pure, tested: unpacks stops.json)
                                 stops.json      (stop index, built from GTFS)
                               settings page (HTML, opened from the Pebble app): favorites, schedules,

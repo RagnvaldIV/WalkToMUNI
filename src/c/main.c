@@ -15,9 +15,9 @@ void windows_refresh_all(void) {
   menus_refresh();
 }
 
-// Vibrate once (short pulse) when the first card reaches "Go now"; only for favorites.
+// Vibrate once (short pulse) when the first card reaches "Go now"; only for favorites, not in the demo.
 static void prv_check_go(time_t now) {
-  if (S.mode != MODE_CARDS || !S.ncards || S.cards[0].nearby || !S.cards[0].ndeps || data_leave(&S.cards[0], now) > 0) {
+  if (S.mode != MODE_CARDS || !S.ncards || S.demo || S.cards[0].nearby || !S.cards[0].ndeps || data_leave(&S.cards[0], now) > 0) {
     s_last_go[0] = '\0';
     return;
   }

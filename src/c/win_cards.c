@@ -57,7 +57,7 @@ static void prv_draw_card(GContext *ctx, GRect b, Card *c, time_t now) {
   if (y < top) y = top;
 
   // clock
-  ui_status_clock(ctx, b, y - 1, c->nearby ? "Nearby" : NULL);
+  ui_status_clock(ctx, b, y - 1, S.demo ? "Demo" : c->nearby ? "Nearby" : NULL);
   y += h[R_CLOCK] + gap;
 
   // pill + headsign
@@ -164,7 +164,8 @@ static void prv_draw_msg(GContext *ctx, GRect b, const char *head, const char *s
 }
 
 // The page after the last favorite, until the nearby routes are in (then their cards take its place).
-static bool prv_has_tail(void) { return S.mode == MODE_CARDS && S.ncards && !S.cards[S.ncards - 1].nearby; }
+// In the demo it is always there, after all cards, and says how to get real times.
+static bool prv_has_tail(void) { return S.mode == MODE_CARDS && S.ncards && (S.demo || !S.cards[S.ncards - 1].nearby); }
 static int prv_pages(void) { return S.ncards + (prv_has_tail() ? 1 : 0); }
 static bool prv_on_tail(void) { return S.mode == MODE_CARDS && S.ncards && s_idx >= S.ncards; }
 
@@ -186,7 +187,10 @@ static void prv_draw(Layer *layer, GContext *ctx) {
   } else if (S.mode == MODE_PROMPT || !S.ncards) {
     prv_draw_msg(ctx, b, "No favorites nearby right now", "Select to pick a nearby route", true);
   } else if (prv_on_tail()) {
-    if (S.more == MORE_YES) {
+    if (S.demo) {
+      prv_draw_msg(ctx, b, "These are sample times", "For real ones, add a 511 key in settings", false);
+      ui_page_dots(ctx, b, prv_pages(), s_idx);
+    } else if (S.more == MORE_YES) {
       snprintf(buf, sizeof(buf), "No other buses within %d min walk", S.range);
       prv_draw_msg(ctx, b, buf, "Select to widen range", true);
     } else if (S.more == MORE_FAILED) {
@@ -224,12 +228,13 @@ static void prv_down(ClickRecognizerRef r, void *ctx) {
   if (S.mode != MODE_CARDS || S.error[0] || s_idx >= prv_pages() - 1) return;
   s_idx++;
   prv_remember();
-  if (prv_on_tail() && !S.want_more) prv_ask_more();
+  if (prv_on_tail() && !S.demo && !S.want_more) prv_ask_more();
   layer_mark_dirty(s_canvas);
 }
 static void prv_select(ClickRecognizerRef r, void *ctx) {
   if (S.error[0]) { comm_get_nearby(true); ui_toast("Refreshing"); return; }
   if (prv_on_tail()) {
+    if (S.demo) return;
     if (S.more == MORE_YES) menu_window_push(MENU_RANGE, true);
     else if (S.more == MORE_FAILED) { prv_ask_more(); layer_mark_dirty(s_canvas); }
   }

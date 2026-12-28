@@ -9,7 +9,7 @@ Fields as asked for by the Pebble developer dashboard
 - **Category:** Daily
 - **Website:** https://ragnvaldiv.github.io/WalkToMUNI/
 - **Source code:** https://github.com/RagnvaldIV/WalkToMUNI
-- **File:** `site/WalkToMUNI.pbw` (1.0.0)
+- **File:** `site/WalkToMUNI.pbw` (1.1.0)
 - **Small icon:** `docs/store/icon-80.png` · **Large icon:** `site/icon-144.png`
 - **Screenshots:** `docs/store/<platform>_1…5`, in number order (made-up departure times)
 - **Banners:** `docs/store/<platform>_banner.png` (720×320, drawn by `tools/make-banner.py`)
@@ -37,6 +37,9 @@ WalkToMUNI finds the San Francisco Muni stops within walking distance and tells 
 - See the next few departures, and which ones are tracked live.
 - Light, dark or automatic theme.
 
+TRY IT
+Until you set it up, the app shows sample times marked "Demo", so you can look around first. They aren't real departures.
+
 BEFORE YOU START
 You need your own free 511 SF Bay key for departure times. Request one at 511.org/open-data/token; it arrives by email. Then open WalkToMUNI's settings in the Pebble app on your phone, paste the key and add your favorites.
 
@@ -53,6 +56,12 @@ Your location is used on your phone to find nearby stops. The app sends 511 your
 Setup guide and help: github.com/RagnvaldIV/WalkToMUNI
 
 An independent project, not made or endorsed by SFMTA or 511.org.
+```
+
+## Release notes for 1.1.0 (copy only what is between the ``` lines)
+
+```
+New: a demo with sample times, so you can look around before you add your 511 key.
 ```
 
 ## Release notes for 1.0.0

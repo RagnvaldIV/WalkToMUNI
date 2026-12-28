@@ -33,6 +33,7 @@ typedef struct {
   Card cards[MAX_CARDS];
   int ncards;
   int more;                   // MORE_*: whether cards include the nearby routes
+  bool demo;                  // sample times: no 511 key and no favorites yet (decision 17)
   bool want_more;             // the user scrolled past the favorites; ask for nearby routes too
   Route routes[MAX_ROUTES];
   int nroutes;

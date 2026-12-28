@@ -56,7 +56,8 @@ static void prv_draw(Layer *layer, GContext *ctx) {
 
   // walk line
   char walk[40];
-  if (S.headroom) snprintf(walk, sizeof(walk), "Walk %d min · %d m · +%d", c->walk, c->metres, S.headroom);
+  if (S.demo) snprintf(walk, sizeof(walk), "Demo · sample times");
+  else if (S.headroom) snprintf(walk, sizeof(walk), "Walk %d min · %d m · +%d", c->walk, c->metres, S.headroom);
   else snprintf(walk, sizeof(walk), "Walk %d min · %d m", c->walk, c->metres);
   ui_text(ctx, walk, F.xs, GRect(0, y, w, ui_text_h(F.xs)), GTextAlignmentCenter, ui_mute());
   y += ui_text_h(F.xs) + (g_small ? 0 : 3);

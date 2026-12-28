@@ -13,6 +13,7 @@ var schedule = require('./lib/schedule');
 var sun = require('./lib/sun');
 var BUNDLED_IDX = require('./stops.json');
 var config = require('./lib/config');
+var demo = require('./lib/demo');
 var dev = require('./dev');
 
 // The settings page, hosted with the stop index it offers as an update (decision 14). Its domain is also
@@ -42,7 +43,7 @@ var IDX = BUNDLED_IDX, ALL;
   ALL = stops.expand(IDX);
 })();
 var state = { loc: null, locAt: 0, sig: '', lastRefresh: 0, busy: false, again: null, wantsRoutes: false, near: [],
-  more: false, hold: null, cost: 0, retryAt: 0 };
+  more: false, hold: null, cost: 0, retryAt: 0, demoStart: 0 };
 
 function log(s) { console.log('[muni] ' + s); }
 
@@ -134,9 +135,15 @@ function demoDeps(code) {
   });
   return out.sort(function (a, b) { return a.t - b.t; });
 }
-function fetchAll(codes, cb) {
+// demoOn: sample departures instead of 511 (lib/demo.js); never a request.
+function fetchAll(codes, demoOn, cb) {
   var key = apiKey(), deps = {}, errors = [], left = codes.length;
   if (!left) return cb(deps, errors);
+  if (demoOn) {
+    var now = Math.floor(Date.now() / 1000);
+    ALL.forEach(function (s) { if (codes.indexOf(s.id) >= 0) deps[s.id] = demo.departures(s.rd, state.demoStart, now); });
+    return cb(deps, errors);
+  }
   if (dev.DEMO) {
     log('DEMO DATA, not 511');
     codes.forEach(function (code) { deps[code] = demoDeps(code); });
@@ -167,27 +174,31 @@ function refresh(reason) {
   if (reason === 'timer' && (nowSec < state.retryAt ||
       nowSec - state.lastRefresh < TIMER_REFRESH_SEC * (state.cost > plan.MAX_STOPS ? 2 : 1))) return;
   state.busy = true;
-  withFix(function (loc) {
+  var demoOn = !dev.DEMO && demo.active(apiKey(), favs());
+  if (demoOn && !state.demoStart) state.demoStart = Math.floor(nowSec);
+  if (!demoOn) state.demoStart = 0;
+  if (demoOn) withLoc(demo.LOC); else withFix(withLoc);       // the demo doesn't ask for your location
+  function withLoc(loc) {
     if (!loc) return done();
-    var set = settings(), f = favs(), date = new Date();
-    state.sig = schedule.signature(f, date);
-    var keyOk = !!apiKey() || dev.DEMO;
-    look(state.more);
+    var set = settings(), f = demoOn ? demo.FAVS : favs(), date = new Date();
+    state.sig = schedule.signature(favs(), date);
+    var keyOk = !!apiKey() || dev.DEMO || demoOn;
+    look(state.more || demoOn);
 
     // more: also look up nearby routes that aren't favorites. If no favorite has a catchable bus, look()
     // runs once more with more = true (the stops already asked come from the cache).
     function look(more) {
       var left = keyOk ? budget() : 0;
       var p = plan.prepare(IDX, ALL, loc, f, set, date, left, more);
-      state.near = nearKeys(p);
-      log('refresh (' + reason + '): mode ' + p.mode + ', ' + p.mine.length + ' candidates' +
+      state.near = demoOn ? [] : nearKeys(p);
+      log('refresh (' + reason + (demoOn ? ', DEMO' : '') + '): mode ' + p.mode + ', ' + p.mine.length + ' candidates' +
         (p.looked ? ' + ' + p.others.length + ' nearby' : '') + ', fetch ' + (p.fetch.join(' ') || 'none') + ', budget ' + left + '/h');
       if (p.mode === plan.MODE.cards && !p.fetch.length) {
         if (!keyOk) sendError(ERR.key, 'Add your 511 key in settings');
         else if (watchAsked) sendError(ERR.rate, '511 limit reached, try later');
         return done();
       }
-      fetchAll(p.fetch, function (deps, errors) {
+      fetchAll(p.fetch, demoOn, function (deps, errors) {
         if (p.fetch.length && !Object.keys(deps).length) {
           var e = errorFor(errors);
           state.retryAt = Date.now() / 1000 + (e[0] === ERR.rate ? RATE_RETRY_SEC : RETRY_SEC);
@@ -199,21 +210,22 @@ function refresh(reason) {
         state.lastRefresh = now;
         state.cost = p.fetch.length;
         state.hold = m.hold || null;
-        sendNearby(m, set, f, loc, date);
-        if (state.wantsRoutes) sendRoutes(p, date, deps);
+        sendNearby(m, set, f, loc, date, demoOn);
+        if (state.wantsRoutes && !demoOn) sendRoutes(p, date, deps);
         done();
       });
     }
-  });
+  }
   function done() {
     state.busy = false;
     if (state.again) { var r = state.again; state.again = null; refresh(r); }
   }
 }
 
-function sendNearby(m, set, f, loc, date) {
+function sendNearby(m, set, f, loc, date, demoOn) {
   var st = sun.times(date, loc.lat, loc.lon);
-  var msg = { TYPE: T.NEARBY, MODE: m.mode, RANGE: set.range, HEADROOM: set.headroom, NFAV: f.length, MORE: m.more || 0,
+  var msg = { TYPE: T.NEARBY, MODE: m.mode, RANGE: set.range, HEADROOM: set.headroom, NFAV: demoOn ? 0 : f.length, MORE: m.more || 0,
+    DEMO: demoOn ? 1 : 0,
     THEME: THEME_CODE[set.theme] || 0,
     SUNRISE: st ? Math.round(st.rise / 1000) : 0, SUNSET: st ? Math.round(st.set / 1000) : 0 };
   if (m.cards) msg.CARDS = protocol.packCards(m.cards);
