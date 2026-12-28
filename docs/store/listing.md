@@ -10,6 +10,16 @@ Fields as asked for by the Pebble developer dashboard
 - **File:** `site/WalkToMUNI.pbw` (1.0.0)
 - **Small icon:** `docs/store/icon-80.png` · **Large icon:** `site/icon-144.png`
 - **Screenshots:** `docs/store/<platform>_1…5`, in number order (made-up departure times)
+- **Banners:** `docs/store/<platform>_banner.png` (720×320, drawn by `tools/make-banner.py`)
+
+| Name in the store | Platform |
+|---|---|
+| Pebble Time / Time Steel | `basalt` |
+| Pebble Time Round | `chalk` |
+| Pebble 2 (SE / HR) | `diorite` |
+| Pebble 2 Duo | `flint` |
+| Pebble Time 2 | `emery` |
+| Pebble Round 2 | `gabbro` |
 
 ## Description (plain text)
 
