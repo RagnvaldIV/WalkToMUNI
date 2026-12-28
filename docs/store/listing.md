@@ -1,4 +1,6 @@
-# Appstore listing (draft)
+# Appstore listing
+
+Live: https://apps.repebble.com/baaeb0f3ee534c3198d6b72b
 
 Fields as asked for by the Pebble developer dashboard
 (https://developer.repebble.com/guides/appstore-publishing/preparing-a-submission/).
@@ -21,7 +23,7 @@ Fields as asked for by the Pebble developer dashboard
 | Pebble Time 2 | `emery` |
 | Pebble Round 2 | `gabbro` |
 
-## Description (plain text)
+## Description (plain text; copy only what is between the ``` lines)
 
 ```
 Know when to leave for your Muni bus or train.

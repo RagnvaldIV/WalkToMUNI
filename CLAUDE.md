@@ -75,7 +75,8 @@ unless a decision below says otherwise. Its script is split into sections named 
   GPS, the timer waits 10 min after a 429, an error doesn't replace cards that are still good (toast), the
   watch shows its own error when the phone is silent. `test/index.test.js` runs `index.js` with a fake phone
   and clock. Published as `site/WalkToMUNI.pbw` 1.0.0 (2026-12-28). Appstore
-  listing drafted in `docs/store/` (text, icons, 5 screenshots per model; category Daily), not submitted.
+  listing drafted in `docs/store/` (text, icons, 5 screenshots per model; category Daily); live since 2026-12-28 at
+  https://apps.repebble.com/baaeb0f3ee534c3198d6b72b.
 - The owner has a Pebble Round 2 (`gabbro`) and a 511 API token. Friends with other models, some on
   iPhone, want to use it. Opening the downloaded .pbw on the owner's phone offered to install it (2026-12-21).
 

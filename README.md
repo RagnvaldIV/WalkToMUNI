@@ -20,7 +20,7 @@ Works on the **Pebble Round 2**, **Pebble Time 2** and **Pebble 2 Duo**, and on 
 Pebble Steel: the app doesn't fit in their memory. It runs inside the Pebble phone app on Android and on
 iPhone (so far tested on Android only).
 
-Download: **<https://ragnvaldiv.github.io/WalkToMUNI/>**
+**[Get it in the Pebble appstore](https://apps.repebble.com/baaeb0f3ee534c3198d6b72b)** · website: <https://ragnvaldiv.github.io/WalkToMUNI/>
 
 <p align="center">
 <img src="docs/screenshots/gabbro-card.png" width="200" alt="Round 2: a 38R card, leave in 4 min">
@@ -52,9 +52,10 @@ to nearby routes. It stops at 50 an hour.
 
 Make sure your watch is paired and connected in the **Pebble app** on your phone.
 
-**The easy way:** on your phone, open <https://ragnvaldiv.github.io/WalkToMUNI/>, tap **Download the
-app (.pbw)**, then open the downloaded `WalkToMUNI.pbw` and choose the Pebble app. The Pebble app
-installs it on the watch.
+**The easy way:** on your phone, open [WalkToMUNI in the Pebble appstore](https://apps.repebble.com/baaeb0f3ee534c3198d6b72b) and install it from there.
+
+**From a file:** on your phone, open <https://ragnvaldiv.github.io/WalkToMUNI/>, tap **download the .pbw file**,
+then open the downloaded `WalkToMUNI.pbw` and choose the Pebble app. The Pebble app installs it on the watch.
 
 - On Android, if the Pebble app isn't offered when you open the file, install Rebble's
   [Sideload Helper](https://help.rebble.io/sideloading) and open the file again.
@@ -220,7 +221,8 @@ for screenshots. Keep it `false` in anything you share.
 GitHub Pages serves `site/` (landing page, the settings page, the `.pbw`) plus a stop index rebuilt
 from SFMTA's GTFS. `.github/workflows/site.yml` deploys it on the 1st of each month and whenever the
 site changes. To publish a new app version, run `pebble build`, copy `build/pebble-muni.pbw` to
-`site/WalkToMUNI.pbw`, and push.
+`site/WalkToMUNI.pbw`, and push. Then upload the same file as a new release in the
+Pebble developer dashboard (the version in `package.json` must be a new one).
 
 Never build a shared `.pbw` with a key or personal favorites in it: the app takes the key from the
 settings page only, and `dev.js` must have `SEED_FAVS: []` and `DEMO: false`.
