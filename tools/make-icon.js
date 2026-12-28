@@ -4,6 +4,7 @@
 //   resources/images/menu_icon.png   25×25, black on transparent, hard edges (the watch's app menu)
 //   site/icon.svg                    for the web page and README
 //   site/icon-144.png                144×144 (app stores, link previews)
+//   docs/store/icon-80.png           80×80 (app store's small icon)
 // No dependencies: shapes are rasterised here by supersampling, and the PNG is written with zlib.
 //   node tools/make-icon.js
 'use strict';
@@ -107,7 +108,9 @@ const small = raster(25, 8);
 fs.writeFileSync(path.join(root, 'resources', 'images', 'menu_icon.png'), png(25, small, [0, 0, 0], true));
 fs.writeFileSync(path.join(root, 'site', 'icon.svg'), svg('#bf1e2e'));
 fs.writeFileSync(path.join(root, 'site', 'icon-144.png'), png(144, raster(144, 4), RED, false));
+fs.mkdirSync(path.join(root, 'docs', 'store'), { recursive: true });
+fs.writeFileSync(path.join(root, 'docs', 'store', 'icon-80.png'), png(80, raster(80, 4), RED, false));
 if (process.argv.includes('--show')) {
   for (let y = 0; y < 25; y++) console.log(Array.from({ length: 25 }, (_, x) => small[y * 25 + x] >= 0.5 ? '██' : '··').join(''));
 }
-console.log('wrote resources/images/menu_icon.png, site/icon.svg, site/icon-144.png');
+console.log('wrote resources/images/menu_icon.png, site/icon.svg, site/icon-144.png, docs/store/icon-80.png');

@@ -70,11 +70,12 @@ unless a decision below says otherwise. Its script is split into sections named 
 - Public repo rules: no 511 key anywhere (the app takes it only from the settings page; there is no
   secrets file in `src/`), `dev.js` keeps `SEED_FAVS: []` and `DEMO: false`, and no screenshots or
   examples near the owner's home; use Church St & 18th St (37.76137, -122.42830) for examples.
-- Milestone 6 (built 2026-12-28, version 1.0.0; waiting on the owner's check on the real watch): nearby
+- Milestone 6 (built 2026-12-28, version 1.0.0; the owner confirmed the nearby cards on the real watch): nearby
   cards and Up = headroom (decisions 15 and 16), stop holding (`nearby.makeHold`), 15 s limit on 511 requests, 20 s on
   GPS, the timer waits 10 min after a 429, an error doesn't replace cards that are still good (toast), the
   watch shows its own error when the phone is silent. `test/index.test.js` runs `index.js` with a fake phone
-  and clock. Published as `site/WalkToMUNI.pbw` 1.0.0 (2026-12-28). Appstore listing not started.
+  and clock. Published as `site/WalkToMUNI.pbw` 1.0.0 (2026-12-28). Appstore
+  listing drafted in `docs/store/` (text, icons, 5 screenshots per model; category Daily), not submitted.
 - The owner has a Pebble Round 2 (`gabbro`) and a 511 API token. Friends with other models, some on
   iPhone, want to use it. Opening the downloaded .pbw on the owner's phone offered to install it (2026-12-21).
 
